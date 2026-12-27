@@ -55,7 +55,7 @@ you out permanently.
   dependency (plus `kmod-nft-queue` when available).
 - **AdGuardHome** — installs `luci-app-adguardhome` from the plugin feed.
 - **Advanced uninstall** — downloads and runs the `luci-app-uninstall.run`
-  installer from this repository's latest release.
+  installer from this repository's separate `package` release.
 
 ### Script update
 

@@ -55,7 +55,7 @@ ZeroWrt 터미널 설정 마법사: LuCI를 열지 않고 ZeroWrt 라우터를 �
   설치합니다.
 - **AdGuardHome** — 플러그인 저장소에서 `luci-app-adguardhome`을
   설치합니다.
-- **고급 제거** — 이 저장소의 최신 릴리스에서 `luci-app-uninstall.run`
+- **고급 제거** — 이 저장소의 별도 `package` 릴리스에서 `luci-app-uninstall.run`
   설치 프로그램을 다운로드해 실행합니다.
 
 ### 스크립트 업데이트

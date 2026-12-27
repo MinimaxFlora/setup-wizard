@@ -48,7 +48,7 @@ SSH 中斷也不會把你永久鎖在路由器外面。
   下載最新的 `x64`/`arm64` `.apk`，發布提供校驗檔時驗證 SHA-256，並
   安裝相依套件 `kmod-tun`（可用時一併安裝 `kmod-nft-queue`）。
 - **AdGuardHome**——從插件來源安裝 `luci-app-adguardhome`。
-- **進階解除安裝**——下載並執行本倉庫最新發布中的
+- **進階解除安裝**——下載並執行本倉庫單獨 `package` 發布中的
   `luci-app-uninstall.run` 安裝包。
 
 ### 腳本更新

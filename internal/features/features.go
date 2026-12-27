@@ -445,8 +445,8 @@ func (s *Service) InstallUninstall(ctx context.Context) (string, error) {
 	}
 	defer os.RemoveAll(tmp)
 	installer := filepath.Join(tmp, "luci-app-uninstall.run")
-	// The uninstaller ships in the same versioned release as the wizard.
-	url := fmt.Sprintf("https://github.com/%s/releases/latest/download/luci-app-uninstall.run", system.Repo)
+	// The uninstaller lives in the fixed package release, separate from versions.
+	url := fmt.Sprintf("https://github.com/%s/releases/download/package/luci-app-uninstall.run", system.Repo)
 	if err := system.Download(ctx, url, installer); err != nil {
 		return "", err
 	}

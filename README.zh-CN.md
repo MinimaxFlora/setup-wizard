@@ -46,7 +46,7 @@ ZeroWrt 终端设置向导：一个交互式菜单驱动的 Shell 工具，用�
   下载最新的 `x64`/`arm64` `.apk`，发布提供校验文件时验证 SHA-256，并
   安装依赖 `kmod-tun`（可用时一并安装 `kmod-nft-queue`）。
 - **AdGuardHome**——从插件源安装 `luci-app-adguardhome`。
-- **高级卸载**——下载并运行本仓库最新发布中的 `luci-app-uninstall.run`
+- **高级卸载**——下载并运行本仓库单独 `package` 发布中的 `luci-app-uninstall.run`
   安装包。
 
 ### 脚本更新
