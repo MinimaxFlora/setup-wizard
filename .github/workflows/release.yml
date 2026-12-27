@@ -1,0 +1,63 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    name: Build and publish release
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check out
+        uses: actions/checkout@v5
+
+      - name: Set up Go
+        uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+
+      - name: Vet and test
+        run: |
+          go vet ./...
+          go test ./...
+
+      - name: Cross-compile
+        env:
+          CGO_ENABLED: "0"
+        run: |
+          mkdir -p dist
+          GOOS=linux GOARCH=amd64 go build -mod=vendor -trimpath -ldflags="-s -w" -o dist/zerowrt-x86_64 ./cmd/zerowrt
+          GOOS=linux GOARCH=arm64 go build -mod=vendor -trimpath -ldflags="-s -w" -o dist/zerowrt-arm64 ./cmd/zerowrt
+
+      - name: Fetch uninstaller
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release download v1.0.0 --pattern luci-app-uninstall.run --dir dist
+
+      - name: Checksums
+        working-directory: dist
+        run: |
+          sha256sum zerowrt-x86_64 > zerowrt-x86_64.sha256
+          sha256sum zerowrt-arm64 > zerowrt-arm64.sha256
+          sha256sum zerowrt-x86_64 zerowrt-arm64 luci-app-uninstall.run > sha256sums
+          cat sha256sums
+
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" \
+            --title "setup-wizard $GITHUB_REF_NAME" \
+            --generate-notes \
+            dist/zerowrt-x86_64 \
+            dist/zerowrt-x86_64.sha256 \
+            dist/zerowrt-arm64 \
+            dist/zerowrt-arm64.sha256 \
+            dist/sha256sums \
+            dist/luci-app-uninstall.run
