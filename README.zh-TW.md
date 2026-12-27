@@ -60,10 +60,9 @@ SSH 中斷也不會把你永久鎖在路由器外面。
 ## 系統需求
 
 - 使用 `apk` 套件管理的 ZeroWrt / OpenWrt 25.12
-- `bash`、`curl` 與 `ca-bundle`（已宣告為套件相依性）
+- `ca-bundle`（已宣告為套件相依性）；Go 二進位，無需 shell 執行環境
 - Root Shell 權限
-- OpenBox 入口需要 `x86_64` 或 `aarch64`；精靈本身與架構無關
-  （`PKGARCH:=all`）
+- `x86_64` 或 `aarch64`（Go 二進位依架構建置）
 
 ## 安裝
 
@@ -107,9 +106,9 @@ zerowrt help       # 用法說明
 ## 開發
 
 ```sh
-shellcheck -s bash files/zerowrt tests/run.sh
-shfmt -d -i 0 files/zerowrt tests/run.sh
-bash tests/run.sh
+gofmt -l cmd internal
+go vet ./...
+go test ./...
 ```
 
 架構、各選單項目背後的 `uci` 修改、回復機制與更新流程見

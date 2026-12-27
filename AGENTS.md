@@ -4,19 +4,20 @@ Instructions for AI agents working in this repository.
 
 ## What this project is
 
-`setup-wizard` is the ZeroWrt terminal setup wizard: a single Bash script
-(`files/zerowrt`, installed as `/usr/bin/zerowrt` plus a `ZeroWrt` symlink)
+`setup-wizard` is the ZeroWrt terminal setup wizard: a Go program
+(`cmd/zerowrt`, installed as `/usr/bin/zerowrt` plus a `ZeroWrt` symlink)
 packaged by an OpenWrt `Makefile`. It offers basic settings, network
 configuration, a plugin market, and self-update, all through `uci`. Read
 [docs/design.md](docs/design.md) before changing behavior.
 
 ## Layout
 
-- `files/zerowrt` — the entire wizard; keep it one self-contained script.
-- `Makefile` — OpenWrt package definition; dependencies are `bash`, `curl`,
-  `ca-bundle` only.
-- `tests/run.sh` — mocked-`uci`/`apk` test suite; extend it with behavior
-  changes.
+- `cmd/zerowrt` — Cobra entry point and subcommands.
+- `internal/system` — uci/exec/download/arch helpers; `internal/features`
+  — business logic; `internal/ui` — Bubble Tea/Lip Gloss/Huh TUI.
+- `Makefile` — OpenWrt package definition; runtime dependency is
+  `ca-bundle` only; build deps golang1.27/host, vendor/ for offline builds.
+- `internal/features/*_test.go` — unit tests; extend with behavior changes.
 - `README.md` + `README.zh-CN.md` / `README.zh-TW.md` / `README.ja.md` /
   `README.ko.md` — five-language user docs; keep all five in sync, fully
   translated, no English fallback.
@@ -25,9 +26,9 @@ configuration, a plugin market, and self-update, all through `uci`. Read
 ## Hard rules
 
 - Run every shell command that touches this tree with `umask 022`.
-- Indentation is tabs; format with `shfmt -i 0`. Lint with
-  `shellcheck -s bash`. Both must be clean, and `bash tests/run.sh` must
-  pass, before anything is presented as done.
+- Format with `gofmt`, lint with `go vet ./...`, and `go test ./...`
+  must pass before anything is presented as done. Keep `vendor/` in sync
+  via `go mod tidy && go mod vendor`.
 - Comments: Clean Code style, one line, English, explaining **Why** not
   What; only for complex logic, compatibility quirks, risks, and decisions.
   Preserve license/security headers. Comment cleanups never change logic.

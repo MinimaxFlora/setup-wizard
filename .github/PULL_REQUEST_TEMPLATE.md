@@ -14,9 +14,9 @@
 
 <!-- Be specific and honest: mocked tests, VM, or real hardware? -->
 
-- [ ] `shellcheck -s bash files/zerowrt tests/run.sh` passes
-- [ ] `shfmt -d -i 0 files/zerowrt tests/run.sh` is clean
-- [ ] `bash tests/run.sh` passes
+- [ ] `gofmt -l cmd internal` is clean
+- [ ] `go vet ./...` passes
+- [ ] `go test ./...` passes
 - [ ] New/changed behavior is covered by tests (or explained why not)
 - [ ] Tested on real hardware / VM — device and firmware:
 - [ ] Not tested on real hardware (mocked tests only)

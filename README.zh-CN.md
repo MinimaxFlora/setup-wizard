@@ -58,10 +58,9 @@ ZeroWrt 终端设置向导：一个交互式菜单驱动的 Shell 工具，用�
 ## 环境要求
 
 - 使用 `apk` 包管理的 ZeroWrt / OpenWrt 25.12
-- `bash`、`curl` 与 `ca-bundle`（已声明为包依赖）
+- `ca-bundle`（已声明为包依赖）；Go 二进制，无需 shell 运行时
 - Root Shell 权限
-- OpenBox 入口需要 `x86_64` 或 `aarch64`；向导本身与架构无关
-  （`PKGARCH:=all`）
+- `x86_64` 或 `aarch64`（Go 二进制按架构构建）
 
 ## 安装
 
@@ -104,9 +103,9 @@ zerowrt help       # 用法说明
 ## 开发
 
 ```sh
-shellcheck -s bash files/zerowrt tests/run.sh
-shfmt -d -i 0 files/zerowrt tests/run.sh
-bash tests/run.sh
+gofmt -l cmd internal
+go vet ./...
+go test ./...
 ```
 
 架构、各菜单项背后的 `uci` 修改、回滚机制与更新流程见

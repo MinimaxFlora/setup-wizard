@@ -68,10 +68,9 @@ ZeroWrt 터미널 설정 마법사: LuCI를 열지 않고 ZeroWrt 라우터를 �
 ## 요구 사항
 
 - `apk` 패키지 관리를 사용하는 ZeroWrt / OpenWrt 25.12
-- `bash`, `curl`, `ca-bundle`(패키지 의존성으로 선언됨)
+- `ca-bundle`(패키지 의존성으로 선언됨). Go 바이너리라 셸 런타임이 필요 없습니다
 - root 셸 접근 권한
-- OpenBox 항목은 `x86_64` 또는 `aarch64`가 필요합니다. 마법사 자체는
-  아키텍처와 무관합니다(`PKGARCH:=all`)
+- `x86_64` 또는 `aarch64`(Go 바이너리는 아키텍처별로 빌드)
 
 ## 설치
 
@@ -116,9 +115,9 @@ zerowrt help       # 사용법
 ## 개발
 
 ```sh
-shellcheck -s bash files/zerowrt tests/run.sh
-shfmt -d -i 0 files/zerowrt tests/run.sh
-bash tests/run.sh
+gofmt -l cmd internal
+go vet ./...
+go test ./...
 ```
 
 아키텍처, 각 메뉴 항목 뒤의 `uci` 변경, 롤백 메커니즘, 업데이트 흐름은

@@ -70,10 +70,9 @@ ZeroWrt ターミナル設定ウィザード：ZeroWrt ルーターの初回設�
 ## 動作要件
 
 - `apk` パッケージ管理を使う ZeroWrt / OpenWrt 25.12
-- `bash`、`curl`、`ca-bundle`（パッケージの依存関係として宣言済み）
+- `ca-bundle`（パッケージの依存関係として宣言済み）。Go バイナリのためシェルは不要です
 - root シェルへのアクセス
-- OpenBox の項目には `x86_64` または `aarch64` が必要です。ウィザード自体は
-  アーキテクチャに依存しません（`PKGARCH:=all`）
+- `x86_64` または `aarch64`（Go バイナリはアーキテクチャごとにビルド）
 
 ## インストール
 
@@ -120,9 +119,9 @@ zerowrt help       # 使い方
 ## 開発
 
 ```sh
-shellcheck -s bash files/zerowrt tests/run.sh
-shfmt -d -i 0 files/zerowrt tests/run.sh
-bash tests/run.sh
+gofmt -l cmd internal
+go vet ./...
+go test ./...
 ```
 
 アーキテクチャ、各メニュー項目の背後にある `uci` の変更、ロールバックの

@@ -7,9 +7,9 @@ behavior without breaking the invariants users rely on.
 
 ## Overview
 
-The wizard is a single Bash script, `files/zerowrt`, packaged by the OpenWrt
-`Makefile` in this repository as `setup-wizard` (`PKGARCH:=all`, dependencies
-`bash`, `curl`, `ca-bundle`). The package installs it as `/usr/bin/zerowrt`
+The wizard is a Go program (`cmd/zerowrt`, Bubble Tea TUI), packaged by the OpenWrt
+`Makefile` in this repository as `setup-wizard` (dependencies
+`ca-bundle`; build deps `golang1.27/host`, vendored modules). The package installs it as `/usr/bin/zerowrt`
 with a `/usr/bin/ZeroWrt` symlink, so both spellings start the same program.
 
 Design constraints, in priority order:
@@ -21,37 +21,30 @@ Design constraints, in priority order:
    `/etc/config/*` directly, so the result is identical to what LuCI or a
    hand-written `uci` session would produce. The sole exception is the
    rollback watcher restoring its own backups.
-3. **No build step, no extra runtime.** One self-contained script that runs
-   on a stock ZeroWrt system; JSON from release/OTA APIs is parsed with
-   `sed`, not a JSON dependency.
+3. **One static binary.** Built per architecture from vendored Go modules,
+   so the OpenWrt build needs no network access.
 4. **Verified downloads.** Anything fetched from the network and executed or
    installed is checksum-verified whenever a checksum exists, and
    self-update refuses to proceed without one.
 
 ## Architecture
 
-The script is organized in layers, top to bottom:
+The program is split into packages:
 
-| Layer | Contents |
+| Package | Contents |
 | --- | --- |
-| Environment | Path and tool resolution, overridable for tests (see below); color setup (`NO_COLOR`, non-TTY detection) |
-| Primitives | `info`/`ok`/`warn`/`err`, `pause`, `confirm`, `ask`, `uci_get`/`uci_set`/`uci_del`, minimal JSON field extraction, IPv4/netmask validation |
-| System probes | Architecture (`arch_raw`/`arch_tag`), firmware version from `/etc/openwrt_release`, LAN IP, WAN protocol, online check |
-| Task runner | `run_async` runs long commands in the background with a spinner on a TTY, captures output to a log, and tails the log on failure |
-| Download helpers | `download` (curl with timeout and retries), `gh_latest_tag` (GitHub releases API), `verify_sha256` |
-| UI | `banner` (status header: firmware, LAN, WAN, wizard version) and `menu` |
-| Actions | One function per menu entry: `reset_password`, `set_lan`, `install_openbox`, `self_update`, … |
-| Menus + `main` | `basic_menu`, `network_menu`, `plugin_menu`, and subcommand dispatch |
+| `cmd/zerowrt` | Cobra entry point and subcommands |
+| `internal/system` | `uci`/command execution, downloads, architecture and status probes |
+| `internal/features` | Business logic: basic, network, plugin and update actions |
+| `internal/ui` | Bubble Tea TUI, Lip Gloss styles, Huh forms, async spinner |
 
 ### Menus and input
 
-`menu` renders an arrow-key selector on a TTY (`↑`/`↓` or `j`/`k`, Enter to
-confirm, `q` to go back, digit keys as shortcuts) and returns the 1-based
-choice on stdout; all rendering goes to stderr or the terminal so command
-substitution stays clean. Without a TTY it falls back to a numbered list
-read from stdin, which is also how the test suite drives it. Submenus loop
-until the user goes back; the main menu offers Basic settings, Network
-settings, Plugin market, Script update, and Exit.
+The Bubble Tea menu supports `↑`/`↓` (or `j`/`k`), Enter to confirm,
+`q` to go back, and digit shortcuts. Submenus loop until the user goes
+back; the main menu offers Basic settings, Network settings, Plugin
+market, and Script update. Long operations run as Bubble Tea commands
+with a spinner, so the UI never blocks.
 
 ### Subcommands
 
@@ -68,8 +61,7 @@ With no arguments the wizard is interactive. Non-interactive subcommands:
 ### Environment overrides
 
 Every external dependency can be redirected through the environment. This is
-what makes the script testable off-device (`tests/run.sh` mocks `uci` and
-`apk` and points the root at a temporary tree):
+what makes the program testable off-device:
 
 | Variable | Default | Purpose |
 | --- | --- | --- |
@@ -219,34 +211,29 @@ the OTA tool is missing, the wizard says so and does nothing.
 
 ### Script self-update
 
-`self_update` updates the wizard itself from this repository's GitHub
+The self-update action updates the wizard itself from this repository's GitHub
 releases:
 
 1. Fetch the latest tag via the GitHub API; if it equals the running
-   `VERSION`, report "already latest" and stop.
+   version, report "already latest" and stop.
 2. After confirmation, download the `zerowrt` release asset **and**
    `zerowrt.sha256`. The checksum is mandatory: a missing checksum file or a
    mismatch aborts the update with the running version untouched.
-3. Copy the current script to `<self>.bak` for manual rollback.
+3. Copy the current binary to `<self>.bak` for manual rollback.
 4. Replace atomically on the same filesystem (`mv` to `<self>.new`, then
    `mv` over `<self>`), so an interrupted update never leaves a truncated
-   script.
+   binary.
 
 Release assets must therefore always publish `zerowrt` and
-`zerowrt.sha256` together, with the tag matching the `VERSION` inside the
-script.
+`zerowrt.sha256` together, with the tag matching the version inside the
+binary.
 
 ## Testing
 
-`tests/run.sh` is self-contained and needs no router: it builds a temporary
-root tree, mocks `uci` and `apk` (logging every call), sets the `ZW_*`
-overrides, and drives menus through numbered stdin input. It covers, among
-other things: version/arch/status/keep subcommands, feed restore
-idempotence and kernel-version keying, LAN CIDR list form, PPPoE `wan6`
-writes, invalid-IP rejection without any `uci` write, ShellCheck, shfmt
-formatting, and that the `Makefile` installs both command names. CI
-(`.github/workflows/qc.yml`) runs ShellCheck, shfmt, and the test suite on
-every push and pull request.
+`go test ./...` needs no router: tests cover architecture mapping,
+netmask conversion, network plan validation, and feed restore idempotence
+against a temporary tree. CI (`.github/workflows/qc.yml`) runs gofmt,
+`go vet`, and the tests on every push and pull request.
 
 Mocked tests prove the `uci` writes and control flow; they do not prove
 behavior on real hardware. Changes to network actions should additionally
@@ -256,12 +243,10 @@ configuration come back after 120 seconds.
 
 ## Extending the wizard
 
-- Add one action function per menu entry, wire it into the matching
-  `*_menu` function, and keep rendering on stderr/terminal so stdout stays
-  machine-readable where it matters.
+- Add the action to `internal/features` and wire it into `internal/ui`.
 - Validate all input before the first `uci` write; route anything that can
-  cut connectivity through `backup_network` + `apply_network`.
+  cut connectivity through the network backup/rollback path.
 - Verify downloads; never execute a fetched file that failed verification.
-- Add a mocked test for the new `uci` writes, and update all five READMEs
+- Add a test for the new `uci` writes, and update all five READMEs
   plus this document in the same change.
 - Comments: one line, English, explaining Why — not What.

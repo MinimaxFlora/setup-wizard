@@ -60,17 +60,16 @@ you out permanently.
 ### Script update
 
 Checks this repository's latest GitHub release, downloads the new `zerowrt`
-script, verifies it against the release `zerowrt.sha256` (mandatory — the
+binary, verifies it against the release `zerowrt.sha256` (mandatory — the
 update aborts on mismatch), keeps the old version as `zerowrt.bak`, and
-replaces the script atomically.
+replaces the binary atomically.
 
 ## Requirements
 
 - ZeroWrt / OpenWrt 25.12 with `apk` package management
-- `bash`, `curl`, and `ca-bundle` (declared as package dependencies)
+- `ca-bundle` (declared as package dependency); Go binary, no shell runtime needed
 - Root shell access
-- `x86_64` or `aarch64` for the OpenBox entry; the wizard itself is
-  architecture-independent (`PKGARCH:=all`)
+- `x86_64` or `aarch64` (the Go binary is built per architecture)
 
 ## Installation
 
@@ -85,7 +84,7 @@ make package/setup-wizard/compile V=s
 
 The package installs `/usr/bin/zerowrt` and a `/usr/bin/ZeroWrt` symlink.
 
-Alternatively, install the script from the latest release by hand:
+Alternatively, install the binary from the latest release by hand:
 
 ```sh
 curl -fLO https://github.com/MinimaxFlora/setup-wizard/releases/latest/download/zerowrt
@@ -116,9 +115,9 @@ numbered input. Set `NO_COLOR=1` to disable colors.
 ## Development
 
 ```sh
-shellcheck -s bash files/zerowrt tests/run.sh
-shfmt -d -i 0 files/zerowrt tests/run.sh
-bash tests/run.sh
+gofmt -l cmd internal
+go vet ./...
+go test ./...
 ```
 
 See [docs/design.md](docs/design.md) for the architecture, the `uci` changes
