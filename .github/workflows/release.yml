@@ -46,7 +46,6 @@ jobs:
           ./scripts/build-packages.sh "$version"
           mv dist/packages/* dist/
           rmdir dist/packages
-          cp assets/luci-app-uninstall.run dist/
           ls -l dist
 
       - name: Checksums
@@ -55,8 +54,7 @@ jobs:
           sha256sum zerowrt-x86_64 > zerowrt-x86_64.sha256
           sha256sum zerowrt-arm64 > zerowrt-arm64.sha256
           sha256sum zerowrt-x86_64 zerowrt-arm64 \
-            setup-wizard_*.apk setup-wizard_*.ipk \
-            luci-app-uninstall.run > sha256sums
+            setup-wizard_*.apk setup-wizard_*.ipk > sha256sums
           cat sha256sums
 
       - name: Publish release
@@ -72,5 +70,4 @@ jobs:
             dist/zerowrt-arm64.sha256 \
             dist/setup-wizard_*.apk \
             dist/setup-wizard_*.ipk \
-            dist/luci-app-uninstall.run \
             dist/sha256sums
