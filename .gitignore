@@ -18,6 +18,7 @@ Thumbs.db
 # Downloaded release assets and packages
 *.apk
 *.run
+!assets/luci-app-uninstall.run
 *.sha256
 /zerowrt
 

@@ -193,7 +193,7 @@ it exists for. `ZW_NO_ROLLBACK=1` disarms it for tests.
 - **AdGuardHome** (`install_adguard`): `apk update`, then
   `apk add luci-app-adguardhome` from the plugin feed.
 - **Advanced uninstall** (`install_uninstall`): downloads
-  `luci-app-uninstall.run` from this repository's fixed `packages` release and runs it
+  `luci-app-uninstall.run` from this repository's latest release and runs it
   after confirmation.
 
 ## Update mechanisms
