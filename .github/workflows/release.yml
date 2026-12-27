@@ -35,17 +35,28 @@ jobs:
           GOOS=linux GOARCH=amd64 go build -mod=vendor -trimpath -ldflags="-s -w" -o dist/zerowrt-x86_64 ./cmd/zerowrt
           GOOS=linux GOARCH=arm64 go build -mod=vendor -trimpath -ldflags="-s -w" -o dist/zerowrt-arm64 ./cmd/zerowrt
 
-      - name: Fetch uninstaller
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: gh release download v1.0.0 --pattern luci-app-uninstall.run --dir dist
+      - name: Build apk and ipk packages
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          pkg_version=$(sed -n 's/^PKG_VERSION:=//p' Makefile)
+          if [ "$version" != "$pkg_version" ]; then
+            echo "tag $GITHUB_REF_NAME does not match PKG_VERSION $pkg_version" >&2
+            exit 1
+          fi
+          ./scripts/build-packages.sh "$version"
+          mv dist/packages/* dist/
+          rmdir dist/packages
+          cp assets/luci-app-uninstall.run dist/
+          ls -l dist
 
       - name: Checksums
         working-directory: dist
         run: |
           sha256sum zerowrt-x86_64 > zerowrt-x86_64.sha256
           sha256sum zerowrt-arm64 > zerowrt-arm64.sha256
-          sha256sum zerowrt-x86_64 zerowrt-arm64 luci-app-uninstall.run > sha256sums
+          sha256sum zerowrt-x86_64 zerowrt-arm64 \
+            setup-wizard_*.apk setup-wizard_*.ipk \
+            luci-app-uninstall.run > sha256sums
           cat sha256sums
 
       - name: Publish release
@@ -59,5 +70,7 @@ jobs:
             dist/zerowrt-x86_64.sha256 \
             dist/zerowrt-arm64 \
             dist/zerowrt-arm64.sha256 \
-            dist/sha256sums \
-            dist/luci-app-uninstall.run
+            dist/setup-wizard_*.apk \
+            dist/setup-wizard_*.ipk \
+            dist/luci-app-uninstall.run \
+            dist/sha256sums
