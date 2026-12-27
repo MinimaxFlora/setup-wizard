@@ -55,7 +55,7 @@ you out permanently.
   dependency (plus `kmod-nft-queue` when available).
 - **AdGuardHome** — installs `luci-app-adguardhome` from the plugin feed.
 - **Advanced uninstall** — downloads and runs the `luci-app-uninstall.run`
-  installer from this repository's latest release.
+  installer from this repository's fixed `packages` release.
 
 ### Script update
 
@@ -87,7 +87,7 @@ The package installs `/usr/bin/zerowrt` and a `/usr/bin/ZeroWrt` symlink.
 Alternatively, install the binary from the latest release by hand:
 
 ```sh
-curl -fLO https://github.com/MinimaxFlora/setup-wizard/releases/latest/download/zerowrt
+curl -fLO https://github.com/MinimaxFlora/setup-wizard/releases/latest/download/zerowrt-x86_64
 install -m 0755 zerowrt /usr/bin/zerowrt
 ln -sf zerowrt /usr/bin/ZeroWrt
 ```

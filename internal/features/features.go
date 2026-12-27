@@ -439,17 +439,15 @@ func (s *Service) InstallAdGuard(ctx context.Context) (string, error) {
 }
 
 func (s *Service) InstallUninstall(ctx context.Context) (string, error) {
-	tag, err := system.GitHubLatestTag(ctx, system.Repo)
-	if err != nil {
-		return "", err
-	}
 	tmp, err := os.MkdirTemp("", "uninstall-*")
 	if err != nil {
 		return "", err
 	}
 	defer os.RemoveAll(tmp)
 	installer := filepath.Join(tmp, "luci-app-uninstall.run")
-	url := fmt.Sprintf("https://github.com/%s/releases/download/%s/luci-app-uninstall.run", system.Repo, tag)
+	// Prebuilt packages live under the fixed "packages" tag, separate
+	// from versioned wizard releases.
+	url := fmt.Sprintf("https://github.com/%s/releases/download/packages/luci-app-uninstall.run", system.Repo)
 	if err := system.Download(ctx, url, installer); err != nil {
 		return "", err
 	}

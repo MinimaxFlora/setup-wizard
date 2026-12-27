@@ -79,7 +79,7 @@ make package/setup-wizard/compile V=s
 也可以從最新發布手動安裝腳本：
 
 ```sh
-curl -fLO https://github.com/MinimaxFlora/setup-wizard/releases/latest/download/zerowrt
+curl -fLO https://github.com/MinimaxFlora/setup-wizard/releases/latest/download/zerowrt-x86_64
 install -m 0755 zerowrt /usr/bin/zerowrt
 ln -sf zerowrt /usr/bin/ZeroWrt
 ```

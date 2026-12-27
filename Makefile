@@ -15,7 +15,7 @@ GO_PKG:=github.com/MinimaxFlora/setup-wizard
 GO_PKG_BUILD_PKG:=$(GO_PKG)/cmd/zerowrt
 
 include $(INCLUDE_DIR)/package.mk
-include ../../lang/golang/golang-package.mk
+include $(TOPDIR)/feeds/packages/lang/golang/golang-package.mk
 
 define Package/setup-wizard
   SECTION:=utils
