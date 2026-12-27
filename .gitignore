@@ -1,0 +1,28 @@
+# Editor and OS noise
+.DS_Store
+Thumbs.db
+*.swp
+*.swo
+*~
+.idea/
+
+# Local secrets must never be committed
+.env
+.env.*
+
+# Wizard runtime leftovers from on-device testing
+*.bak
+*.new
+*.log
+
+# Downloaded release assets and packages
+*.apk
+*.run
+*.sha256
+/zerowrt
+
+# OpenWrt build tree output, when built in place
+/bin/
+/build_dir/
+/staging_dir/
+/tmp/

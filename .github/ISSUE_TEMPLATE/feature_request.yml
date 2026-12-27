@@ -1,0 +1,52 @@
+name: Feature request
+description: Suggest a new menu entry or improvement for the wizard
+title: "[Feature]: "
+labels:
+  - enhancement
+body:
+  - type: markdown
+    attributes:
+      value: |
+        The wizard stays a single self-contained script whose changes go
+        through `uci`, with a 120-second rollback on anything that can cut
+        connectivity. Requests that fit that model are much easier to land.
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem
+      description: What are you trying to do that the wizard cannot do today?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed solution
+      description: Where it would live in the menus and what it would configure
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered
+      description: LuCI pages, manual uci commands, other tools you tried
+    validations:
+      required: false
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - Basic settings
+        - Network settings
+        - Plugin market
+        - Script update
+        - Other
+    validations:
+      required: true
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Before submitting
+      options:
+        - label: I checked existing issues and this has not been requested before
+          required: true

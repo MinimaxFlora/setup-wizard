@@ -1,0 +1,81 @@
+name: Bug report
+description: Report a problem with the ZeroWrt terminal setup wizard
+title: "[Bug]: "
+labels:
+  - bug
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting. Please remove passwords, tokens, and
+        subscription URLs from anything you paste. For security problems,
+        use private vulnerability reporting instead of a public issue.
+  - type: input
+    id: wizard-version
+    attributes:
+      label: Wizard version
+      description: Output of `zerowrt version`
+      placeholder: zerowrt-wizard 1.0.0
+    validations:
+      required: true
+  - type: input
+    id: firmware
+    attributes:
+      label: Firmware version
+      description: ZeroWrt/OpenWrt release, e.g. from `zerowrt status`
+      placeholder: 25.12.7
+    validations:
+      required: true
+  - type: dropdown
+    id: arch
+    attributes:
+      label: Architecture
+      options:
+        - x86_64
+        - aarch64
+        - Other
+    validations:
+      required: true
+  - type: input
+    id: menu-path
+    attributes:
+      label: Menu path or subcommand
+      description: Where it happened, e.g. Network settings → WAN mode → PPPoE, or `zerowrt keep`
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: What you selected and entered, step by step
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behavior
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual behavior
+      description: What happened instead, including any error output (secrets removed)
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs and configuration
+      description: Relevant output, `zerowrt status`, or `uci show network` (secrets removed)
+    validations:
+      required: false
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Before submitting
+      options:
+        - label: I updated the wizard (main menu → script update) and the problem still occurs
+          required: true
+        - label: I removed all passwords, tokens, and subscription URLs from this report
+          required: true

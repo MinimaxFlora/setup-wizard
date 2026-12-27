@@ -1,0 +1,841 @@
+#!/bin/bash
+# SPDX-License-Identifier: MIT
+# ZeroWrt setup wizard: terminal UI over uci for first-run configuration.
+
+set -u
+
+VERSION="1.0.0"
+REPO="MinimaxFlora/setup-wizard"
+OPENBOX_REPO="liandu2024/Open-Box"
+
+UCI="${ZW_UCI:-uci}"
+APK="${ZW_APK:-apk}"
+OTA="${ZW_OTA:-/usr/bin/ota}"
+CURL="${ZW_CURL:-curl}"
+ROOT="${ZW_ROOT:-}"
+STATE_DIR="${ZW_STATE_DIR:-/tmp/zerowrt-wizard}"
+DISTFEEDS="$ROOT/etc/apk/repositories.d/distfeeds.list"
+APK_ARCH_FILE="$ROOT/etc/apk/arch"
+APK_WORLD="$ROOT/etc/apk/world"
+RELEASE_FILE="$ROOT/etc/openwrt_release"
+ROLLBACK_DIR="$STATE_DIR/rollback"
+KEEP_FILE="$STATE_DIR/keep-network"
+
+if [[ -t 1 && -z "${NO_COLOR:-}" ]]; then
+	C_RESET=$'\033[0m'
+	C_BOLD=$'\033[1m'
+	C_DIM=$'\033[2m'
+	C_CYAN=$'\033[38;5;45m'
+	C_BLUE=$'\033[38;5;33m'
+	C_GREEN=$'\033[38;5;42m'
+	C_YELLOW=$'\033[38;5;220m'
+	C_RED=$'\033[38;5;203m'
+	C_MAGENTA=$'\033[38;5;170m'
+	C_BG=$'\033[48;5;236m'
+else
+	C_RESET=""
+	C_BOLD=""
+	C_DIM=""
+	C_CYAN=""
+	C_BLUE=""
+	C_GREEN=""
+	C_YELLOW=""
+	C_RED=""
+	C_MAGENTA=""
+	C_BG=""
+fi
+
+cleanup() {
+	[[ -t 1 ]] || return 0
+	printf '\033[?25h%s' "$C_RESET"
+	stty echo 2>/dev/null || true
+}
+trap cleanup EXIT INT TERM
+
+info() { printf '%s\n' "$*"; }
+ok() { printf '%s✓%s %s\n' "$C_GREEN" "$C_RESET" "$*"; }
+warn() { printf '%s!%s %s\n' "$C_YELLOW" "$C_RESET" "$*"; }
+err() { printf '%s✗%s %s\n' "$C_RED" "$C_RESET" "$*" >&2; }
+
+pause() {
+	[[ -t 0 ]] || return 0
+	printf '\n%s按回车继续…%s' "$C_DIM" "$C_RESET"
+	read -r _ || true
+}
+
+confirm() {
+	local prompt="$1" ans
+	printf '%s%s [y/N] %s' "$C_YELLOW" "$prompt" "$C_RESET"
+	read -r ans || return 1
+	[[ "$ans" == [yY] || "$ans" == [yY][eE][sS] ]]
+}
+
+ask() {
+	local prompt="$1" def="${2:-}" ans
+	if [[ -n "$def" ]]; then
+		printf '%s [%s]: ' "$prompt" "$def" >&2
+	else
+		printf '%s: ' "$prompt" >&2
+	fi
+	read -r ans || ans=""
+	printf '%s' "${ans:-$def}"
+}
+
+uci_get() { "$UCI" -q get "$1" 2>/dev/null || true; }
+uci_set() { "$UCI" set "$1=$2"; }
+uci_del() { "$UCI" -q delete "$1" || true; }
+
+json_str() {
+	printf '%s' "$1" | sed -n "s/.*\"$2\"[[:space:]]*:[[:space:]]*\"\\([^\"]*\\)\".*/\\1/p" | head -n1
+}
+json_num() {
+	printf '%s' "$1" | sed -n "s/.*\"$2\"[[:space:]]*:[[:space:]]*\\([0-9.]*\\).*/\\1/p" | head -n1
+}
+
+valid_ipv4() {
+	local ip="$1" o1 o2 o3 o4
+	[[ "$ip" =~ ^([0-9]{1,3})\.([0-9]{1,3})\.([0-9]{1,3})\.([0-9]{1,3})$ ]] || return 1
+	o1="${BASH_REMATCH[1]}"
+	o2="${BASH_REMATCH[2]}"
+	o3="${BASH_REMATCH[3]}"
+	o4="${BASH_REMATCH[4]}"
+	((10#$o1 <= 255 && 10#$o2 <= 255 && 10#$o3 <= 255 && 10#$o4 <= 255))
+}
+
+mask_to_prefix() {
+	case "$1" in
+	255.255.255.0) echo 24 ;; 255.255.0.0) echo 16 ;; 255.0.0.0) echo 8 ;;
+	255.255.255.128) echo 25 ;; 255.255.255.192) echo 26 ;;
+	255.255.255.224) echo 27 ;; 255.255.255.240) echo 28 ;;
+	255.255.255.248) echo 29 ;; 255.255.255.252) echo 30 ;;
+	255.255.254.0) echo 23 ;; 255.255.252.0) echo 22 ;;
+	255.255.248.0) echo 21 ;; 255.255.240.0) echo 20 ;;
+	*) return 1 ;;
+	esac
+}
+
+arch_raw() {
+	local a=""
+	a="$("$APK" --print-arch 2>/dev/null || true)"
+	[[ -n "$a" ]] || a="$(cat "$APK_ARCH_FILE" 2>/dev/null || true)"
+	if [[ -z "$a" && -f "$RELEASE_FILE" ]]; then
+		a="$(sed -n "s/^DISTRIB_ARCH='\\(.*\\)'/\\1/p" "$RELEASE_FILE")"
+	fi
+	[[ -n "$a" ]] || a="$(uname -m)"
+	printf '%s' "$a"
+}
+
+arch_tag() {
+	case "$(arch_raw)" in
+	x86_64 | amd64) echo x64 ;;
+	aarch64* | arm64) echo arm64 ;;
+	*) return 1 ;;
+	esac
+}
+
+fw_version() {
+	[[ -f "$RELEASE_FILE" ]] || {
+		echo unknown
+		return
+	}
+	sed -n "s/^DISTRIB_RELEASE='\\(.*\\)'/\\1/p" "$RELEASE_FILE"
+}
+
+lan_ip() {
+	local v
+	v="$(uci_get network.lan.ipaddr)"
+	[[ -n "$v" ]] || v="$(uci_get network.lan.ipaddrs)"
+	printf '%s' "${v%%/*}"
+}
+
+wan_proto() { uci_get network.wan.proto; }
+
+online_state() {
+	if ping -c1 -W2 223.5.5.5 >/dev/null 2>&1; then echo online; else echo offline; fi
+}
+
+run_async() {
+	local label="$1"
+	shift
+	mkdir -p "$STATE_DIR"
+	local log="$STATE_DIR/task.log" pid spin='⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏' i=0
+	"$@" >"$log" 2>&1 &
+	pid=$!
+	if [[ -t 1 ]]; then
+		printf '\033[?25l'
+		while kill -0 "$pid" 2>/dev/null; do
+			printf '\r%s%s%s %s…' "$C_CYAN" "${spin:i++%10:1}" "$C_RESET" "$label"
+			sleep 0.1
+		done
+		printf '\r\033[K\033[?25h'
+	fi
+	wait "$pid"
+	local rc=$?
+	if ((rc == 0)); then ok "$label 完成"; else
+		err "$label 失败（退出码 $rc）"
+		tail -n 20 "$log" >&2
+	fi
+	return "$rc"
+}
+
+download() {
+	local url="$1" out="$2"
+	"$CURL" -fL --connect-timeout 15 --retry 3 -o "$out" "$url"
+}
+
+gh_latest_tag() {
+	local json
+	json="$("$CURL" -fsSL --connect-timeout 15 "https://api.github.com/repos/$1/releases/latest")" || return 1
+	json_str "$json" tag_name
+}
+
+verify_sha256() {
+	local file="$1" sumfile="$2" want got
+	want="$(awk '{print $1}' "$sumfile" | head -n1)"
+	got="$(sha256sum "$file" | awk '{print $1}')"
+	[[ -n "$want" && "$want" == "$got" ]]
+}
+
+banner() {
+	clear >&2 2>/dev/null || true
+	printf '%s%s' "$C_BLUE" "$C_BOLD" >&2
+	cat >&2 <<'EOF'
+ ╭──────────────────────────────────────────────────╮
+ │   ███████╗███████╗██████╗  ██████╗ ██╗    ██╗    │
+ │   ╚══███╔╝██╔════╝██╔══██╗██╔═══██╗██║    ██║    │
+ │     ███╔╝ █████╗  ██████╔╝██║   ██║██║ █╗ ██║    │
+ │    ███╔╝  ██╔══╝  ██╔══██╗██║   ██║██║███╗██║    │
+ │   ███████╗███████╗██║  ██║╚██████╔╝╚███╔███╔╝    │
+ │   ╚══════╝╚══════╝╚═╝  ╚═╝ ╚═════╝  ╚══╝╚══╝     │
+ │              ZeroWrt 设置向导                    │
+ ╰──────────────────────────────────────────────────╯
+EOF
+	printf '%s' "$C_RESET" >&2
+	printf ' %s固件 %s · LAN %s · WAN %s · 向导 v%s%s\n\n' \
+		"$C_DIM" "$(fw_version)" "$(lan_ip)" "$(wan_proto)" "$VERSION" "$C_RESET" >&2
+}
+
+# Arrow-key menu; falls back to numbered input without a tty.
+menu() {
+	local title="$1"
+	shift
+	local items=("$@") sel=0 key i
+	if [[ ! -t 0 ]]; then
+		printf '%s%s%s\n' "$C_BOLD" "$title" "$C_RESET" >&2
+		for i in "${!items[@]}"; do printf '  %d) %s\n' "$((i + 1))" "${items[i]}" >&2; done
+		printf '  0) 返回/退出\n请选择: ' >&2
+		read -r key || {
+			echo 0
+			return
+		}
+		[[ "$key" =~ ^[0-9]+$ ]] && ((key >= 0 && key <= ${#items[@]})) && echo "$key" || echo 0
+		return
+	fi
+	while true; do
+		banner
+		printf ' %s%s%s%s\n\n' "$C_MAGENTA" "$C_BOLD" "$title" "$C_RESET" >&2
+		for i in "${!items[@]}"; do
+			if ((i == sel)); then
+				printf '  %s%s ❯ %s %s\n' "$C_BG" "$C_CYAN" "${items[i]}" "$C_RESET" >&2
+			else
+				printf '    %s\n' "${items[i]}" >&2
+			fi
+		done
+		printf '\n %s↑/↓ 选择 · 回车确认 · q 返回%s\n' "$C_DIM" "$C_RESET" >&2
+		IFS= read -rsn1 key || {
+			echo 0
+			return
+		}
+		case "$key" in
+		$'\033')
+			read -rsn2 key || true
+			case "$key" in
+			'[A') sel=$(((sel - 1 + ${#items[@]}) % ${#items[@]})) ;;
+			'[B') sel=$(((sel + 1) % ${#items[@]})) ;;
+			esac
+			;;
+		k) sel=$(((sel - 1 + ${#items[@]}) % ${#items[@]})) ;;
+		j) sel=$(((sel + 1) % ${#items[@]})) ;;
+		q | Q)
+			echo 0
+			return
+			;;
+		"")
+			echo "$((sel + 1))"
+			return
+			;;
+		[1-9]) ((key <= ${#items[@]})) && {
+			echo "$key"
+			return
+		} ;;
+		esac
+	done
+}
+
+reset_password() {
+	banner
+	info "${C_BOLD}重置 Root 密码${C_RESET}"
+	echo
+	local p1 p2
+	printf '新密码: '
+	read -rs p1
+	echo
+	printf '再次输入: '
+	read -rs p2
+	echo
+	[[ -n "$p1" ]] || {
+		err "密码不能为空"
+		pause
+		return
+	}
+	[[ "$p1" == "$p2" ]] || {
+		err "两次输入不一致"
+		pause
+		return
+	}
+	# BusyBox passwd reads the new password twice from stdin when piped.
+	if printf '%s\n%s\n' "$p1" "$p2" | passwd root >/dev/null 2>&1; then
+		ok "Root 密码已更新"
+	else
+		err "密码更新失败"
+	fi
+	pause
+}
+
+factory_reset() {
+	banner
+	info "${C_BOLD}恢复出厂设置${C_RESET}"
+	echo
+	warn "将清除全部配置并重启，LAN 恢复 10.0.0.1。"
+	confirm "确认恢复出厂？" || return
+	confirm "再次确认：所有设置都会丢失" || return
+	firstboot -y && reboot
+}
+
+firmware_update() {
+	banner
+	info "${C_BOLD}检测固件更新${C_RESET}"
+	echo
+	[[ -x "$OTA" ]] || {
+		err "未找到 OTA 工具 $OTA"
+		pause
+		return
+	}
+	local out
+	out="$("$OTA" check 2>&1)" || {
+		err "检测失败"
+		info "$out"
+		pause
+		return
+	}
+	info "$out"
+	echo
+	if printf '%s' "$out" | grep -q '"update"[[:space:]]*:[[:space:]]*true\|"has_update"[[:space:]]*:[[:space:]]*true\|"available"[[:space:]]*:[[:space:]]*true'; then
+		confirm "发现新固件，立即下载并升级（保留配置）？" || {
+			pause
+			return
+		}
+		run_async "下载固件" "$OTA" download || {
+			pause
+			return
+		}
+		"$OTA" status || true
+		confirm "开始刷写并重启？" && "$OTA" apply --keep 1
+	else
+		ok "当前已是最新固件"
+	fi
+	pause
+}
+
+restore_feeds() {
+	banner
+	info "${C_BOLD}恢复插件源${C_RESET}"
+	echo
+	local arch kernel_ver tmp
+	arch="$(cat "$APK_ARCH_FILE" 2>/dev/null || arch_raw)"
+	kernel_ver="$(grep '^kernel=' "$APK_WORLD" 2>/dev/null | head -n1 | cut -d= -f2-)"
+	[[ -n "$kernel_ver" ]] || {
+		err "无法读取内核版本（$APK_WORLD）"
+		pause
+		return
+	}
+	mkdir -p "$(dirname "$DISTFEEDS")"
+	tmp="$(mktemp)"
+	# Keep upstream lines, drop stale custom feeds so re-runs stay idempotent.
+	if [[ -f "$DISTFEEDS" ]]; then
+		grep -v 'tatalvpai\.vip' "$DISTFEEDS" | grep -v '/targets/' >"$tmp" || true
+	fi
+	{
+		cat "$tmp"
+		echo "https://kmod.tatalvpai.vip/$kernel_ver/packages.adb"
+		echo "https://opkg.tatalvpai.vip/openwrt-25.12/$arch/packages.adb"
+		echo "https://package.tatalvpai.vip/openwrt-25.12/$arch/packages.adb"
+	} >"$DISTFEEDS.new" && mv "$DISTFEEDS.new" "$DISTFEEDS"
+	rm -f "$tmp"
+	ok "插件源已恢复："
+	cat "$DISTFEEDS"
+	run_async "更新软件包索引" "$APK" update || true
+	pause
+}
+
+list_ports() {
+	local p
+	for p in "$ROOT"/sys/class/net/eth* "$ROOT"/sys/class/net/en*; do
+		[[ -e "$p" ]] && basename "$p"
+	done | sort -u
+}
+
+backup_network() {
+	mkdir -p "$ROLLBACK_DIR"
+	local f
+	for f in network dhcp firewall; do
+		[[ -f "$ROOT/etc/config/$f" ]] && cp "$ROOT/etc/config/$f" "$ROLLBACK_DIR/$f"
+	done
+	rm -f "$KEEP_FILE"
+}
+
+# Independent watcher survives SSH drops; keep-file cancels the rollback.
+arm_rollback() {
+	[[ -n "${ZW_NO_ROLLBACK:-}" ]] && return 0
+	(
+		sleep 120
+		[[ -f "$KEEP_FILE" ]] && exit 0
+		for f in network dhcp firewall; do
+			[[ -f "$ROLLBACK_DIR/$f" ]] && cp "$ROLLBACK_DIR/$f" "$ROOT/etc/config/$f"
+		done
+		/etc/init.d/network restart >/dev/null 2>&1
+		/etc/init.d/dnsmasq restart >/dev/null 2>&1
+		/etc/init.d/firewall restart >/dev/null 2>&1
+	) >/dev/null 2>&1 &
+	disown 2>/dev/null || true
+}
+
+apply_network() {
+	"$UCI" commit network
+	"$UCI" commit dhcp
+	"$UCI" commit firewall
+	arm_rollback
+	/etc/init.d/network restart >/dev/null 2>&1 || true
+	/etc/init.d/dnsmasq restart >/dev/null 2>&1 || true
+	/etc/init.d/firewall restart >/dev/null 2>&1 || true
+	warn "网络已应用。若 120 秒内未确认保留，将自动回滚。"
+	info "重连后运行 ${C_BOLD}zerowrt keep${C_RESET} 或在此确认。"
+	if confirm "连接正常，保留新配置？"; then
+		mkdir -p "$STATE_DIR"
+		touch "$KEEP_FILE"
+		ok "配置已保留"
+	else
+		warn "未确认，等待自动回滚（或运行 zerowrt keep 保留）"
+	fi
+}
+
+set_lan() {
+	banner
+	info "${C_BOLD}LAN 设置${C_RESET}"
+	echo
+	local ip mask gw prefix
+	ip="$(ask "LAN IP" "$(lan_ip)")"
+	valid_ipv4 "$ip" || {
+		err "IP 格式错误"
+		pause
+		return
+	}
+	mask="$(ask "子网掩码" "255.255.255.0")"
+	prefix="$(mask_to_prefix "$mask")" || {
+		err "不支持的掩码"
+		pause
+		return
+	}
+	gw="$(ask "网关（主路由模式留空）" "$(uci_get network.lan.gateway)")"
+	[[ -z "$gw" ]] || valid_ipv4 "$gw" || {
+		err "网关格式错误"
+		pause
+		return
+	}
+	echo
+	info "LAN: $ip/$prefix  网关: ${gw:-无}"
+	confirm "应用？连接将中断" || return
+	backup_network
+	uci_del network.lan.ipaddr
+	uci_del network.lan.netmask
+	# 25.12 expects CIDR list form; a bare address becomes /32 and locks users out.
+	"$UCI" add_list "network.lan.ipaddr=$ip/$prefix"
+	if [[ -n "$gw" ]]; then uci_set network.lan.gateway "$gw"; else uci_del network.lan.gateway; fi
+	apply_network
+	pause
+}
+
+set_ports() {
+	banner
+	info "${C_BOLD}网口划分（LAN / WAN）${C_RESET}"
+	echo
+	local ports=() p i wan lan_ports=()
+	while read -r p; do ports+=("$p"); done < <(list_ports)
+	((${#ports[@]} >= 1)) || {
+		err "未检测到物理网口"
+		pause
+		return
+	}
+	info "检测到网口: ${ports[*]}"
+	info "当前 WAN 设备: $(uci_get network.wan.device)"
+	wan="$(ask "指定 WAN 网口（旁路由填 none）" "${ports[0]}")"
+	for p in "${ports[@]}"; do [[ "$p" == "$wan" ]] || lan_ports+=("$p"); done
+	((${#lan_ports[@]} >= 1)) || {
+		err "至少保留一个 LAN 网口"
+		pause
+		return
+	}
+	echo
+	info "WAN: $wan   LAN: ${lan_ports[*]}"
+	confirm "应用网口划分？连接将中断" || return
+	backup_network
+	# br-lan is the first bridge device section on stock ZeroWrt.
+	local dev
+	dev="$("$UCI" show network 2>/dev/null | sed -n "s/^network\.\\(@device\\[[0-9]*\\]\\)\\.name='br-lan'/\\1/p" | head -n1)"
+	[[ -n "$dev" ]] || dev="@device[0]"
+	uci_del "network.$dev.ports"
+	for p in "${lan_ports[@]}"; do "$UCI" add_list "network.$dev.ports=$p"; done
+	if [[ "$wan" == "none" ]]; then
+		uci_set network.wan.proto none
+		uci_del network.wan.device
+	else
+		uci_set network.wan.device "$wan"
+		[[ "$(wan_proto)" == "none" ]] && uci_set network.wan.proto dhcp
+	fi
+	uci_set network.lan.device br-lan
+	apply_network
+	pause
+}
+
+set_wan() {
+	banner
+	info "${C_BOLD}WAN 上网方式${C_RESET}"
+	echo
+	local mode
+	mode="$(menu "选择上网方式" "DHCP（自动获取）" "PPPoE（宽带拨号）" "旁路由（网关模式）")"
+	case "$mode" in
+	1)
+		backup_network
+		uci_set network.wan.proto dhcp
+		uci_del network.wan.username
+		uci_del network.wan.password
+		uci_del network.lan.gateway
+		uci_del dhcp.lan.ignore
+		apply_network
+		;;
+	2)
+		local user pass
+		user="$(ask "宽带账号")"
+		printf '宽带密码: '
+		read -rs pass
+		echo
+		[[ -n "$user" && -n "$pass" ]] || {
+			err "账号密码不能为空"
+			pause
+			return
+		}
+		backup_network
+		uci_set network.wan.proto pppoe
+		uci_set network.wan.username "$user"
+		uci_set network.wan.password "$pass"
+		# PPPoE IPv6 needs an explicit wan6; auto plus wan6 conflict.
+		uci_set network.wan.ipv6 1
+		uci_set network.wan6.proto dhcpv6
+		uci_set network.wan6.device "@wan"
+		apply_network
+		;;
+	3)
+		local gw dns masq
+		gw="$(ask "主路由 IP（网关）")"
+		valid_ipv4 "$gw" || {
+			err "网关格式错误"
+			pause
+			return
+		}
+		dns="$(ask "DNS" "$gw")"
+		masq="$(ask "LAN 区域地址伪装 masq（1 开 / 0 关）" "1")"
+		backup_network
+		uci_set network.lan.gateway "$gw"
+		uci_del network.lan.dns
+		"$UCI" add_list "network.lan.dns=$dns"
+		uci_set dhcp.lan.ignore 1
+		uci_set network.wan.proto none
+		local zone
+		zone="$("$UCI" show firewall 2>/dev/null | sed -n "s/^firewall\.\\(@zone\\[[0-9]*\\]\\)\\.name='lan'/\\1/p" | head -n1)"
+		[[ -n "$zone" ]] && uci_set "firewall.$zone.masq" "$masq"
+		apply_network
+		;;
+	esac
+	pause
+}
+
+toggle_ipv6() {
+	banner
+	info "${C_BOLD}IPv6 开关${C_RESET}"
+	echo
+	local cur mode
+	cur="$(uci_get network.wan6.proto)"
+	info "当前 wan6: ${cur:-未配置}"
+	mode="$(menu "IPv6" "开启 IPv6" "关闭 IPv6")"
+	case "$mode" in
+	1)
+		uci_set network.wan.ipv6 1
+		uci_set network.wan6.proto dhcpv6
+		uci_set network.wan6.device "@wan"
+		uci_set dhcp.lan.dhcpv6 server
+		uci_set dhcp.lan.ra server
+		;;
+	2)
+		uci_set network.wan.ipv6 0
+		uci_set network.wan6.proto none
+		uci_set dhcp.lan.dhcpv6 disabled
+		uci_set dhcp.lan.ra disabled
+		;;
+	*) return ;;
+	esac
+	"$UCI" commit network
+	"$UCI" commit dhcp
+	/etc/init.d/network restart >/dev/null 2>&1 || true
+	/etc/init.d/odhcpd restart >/dev/null 2>&1 || true
+	ok "IPv6 设置已应用"
+	pause
+}
+
+connectivity() {
+	banner
+	info "${C_BOLD}连通性检测${C_RESET}"
+	echo
+	local gw
+	gw="$(ip route 2>/dev/null | awk '/^default/{print $3; exit}')"
+	if [[ -n "$gw" ]] && ping -c2 -W2 "$gw" >/dev/null 2>&1; then ok "网关 $gw 可达"; else err "网关不可达"; fi
+	if ping -c2 -W2 223.5.5.5 >/dev/null 2>&1; then ok "外网 IP 可达"; else err "外网 IP 不可达"; fi
+	if nslookup www.qq.com >/dev/null 2>&1; then ok "DNS 解析正常"; else err "DNS 解析失败"; fi
+	if "$CURL" -fsSI --connect-timeout 8 https://www.qq.com >/dev/null 2>&1; then ok "HTTPS 访问正常"; else err "HTTPS 访问失败"; fi
+	pause
+}
+
+speedtest() {
+	banner
+	info "${C_BOLD}网络测速${C_RESET}"
+	echo
+	local bin="/usr/libexec/netspeedtest/speedtest"
+	[[ -x "$bin" ]] || bin="$(command -v speedtest || true)"
+	if [[ -z "$bin" ]]; then
+		warn "未找到 Ookla 测速程序（请先在 LuCI 网络测速页下载，或安装 luci-app-netspeedtest）"
+		pause
+		return
+	fi
+	mkdir -p "$STATE_DIR"
+	local out="$STATE_DIR/speedtest.json"
+	run_async "测速中" bash -c "'$bin' --accept-license --accept-gdpr --format=json > '$out'" || {
+		pause
+		return
+	}
+	local json down up ping
+	json="$(cat "$out")"
+	down="$(json_num "$json" bandwidth | head -n1)"
+	# Ookla reports bandwidth in bytes/s; second match is upload.
+	up="$(printf '%s' "$json" | grep -o '"bandwidth":[0-9]*' | tail -n1 | cut -d: -f2)"
+	ping="$(json_num "$json" latency | head -n1)"
+	awk -v d="${down:-0}" -v u="${up:-0}" -v p="${ping:-0}" \
+		'BEGIN{printf "下载: %.1f Mbps\n上传: %.1f Mbps\n延迟: %.1f ms\n", d*8/1e6, u*8/1e6, p}'
+	pause
+}
+
+install_openbox() {
+	banner
+	info "${C_BOLD}安装 OpenBox${C_RESET}"
+	echo
+	local tag arch url tmp
+	tag="$(gh_latest_tag "$OPENBOX_REPO")" || {
+		err "无法获取 OpenBox 最新版本"
+		pause
+		return
+	}
+	arch="$(arch_tag)" || {
+		err "不支持的架构: $(arch_raw)"
+		pause
+		return
+	}
+	info "最新版本 $tag · 架构 $arch（$(arch_raw)）"
+	confirm "下载并安装 OpenBox？" || return
+	tmp="$(mktemp -d)"
+	url="https://github.com/$OPENBOX_REPO/releases/download/$tag/open-box-$tag-openwrt-$arch.apk"
+	run_async "下载 OpenBox" download "$url" "$tmp/open-box.apk" || {
+		rm -rf "$tmp"
+		pause
+		return
+	}
+	if download "$url.sha256" "$tmp/open-box.apk.sha256" 2>/dev/null; then
+		verify_sha256 "$tmp/open-box.apk" "$tmp/open-box.apk.sha256" || {
+			err "sha256 校验失败"
+			rm -rf "$tmp"
+			pause
+			return
+		}
+		ok "sha256 校验通过"
+	fi
+	# kmod-tun is a hard runtime requirement the apk does not declare.
+	run_async "安装依赖 kmod-tun" "$APK" add kmod-tun || true
+	"$APK" add kmod-nft-queue >/dev/null 2>&1 || warn "kmod-nft-queue 未安装，首包预判将关闭"
+	run_async "安装 OpenBox" "$APK" add --allow-untrusted "$tmp/open-box.apk"
+	rm -rf "$tmp"
+	pause
+}
+
+install_adguard() {
+	banner
+	info "${C_BOLD}安装 AdGuardHome${C_RESET}"
+	echo
+	confirm "从插件源安装 luci-app-adguardhome？" || return
+	run_async "更新索引" "$APK" update || true
+	run_async "安装 AdGuardHome" "$APK" add luci-app-adguardhome
+	pause
+}
+
+install_uninstall() {
+	banner
+	info "${C_BOLD}安装高级卸载${C_RESET}"
+	echo
+	local tag tmp
+	tag="$(gh_latest_tag "$REPO")" || {
+		err "无法获取向导仓库最新版本"
+		pause
+		return
+	}
+	confirm "下载高级卸载安装包（$tag）并运行？" || return
+	tmp="$(mktemp -d)"
+	run_async "下载高级卸载" download \
+		"https://github.com/$REPO/releases/download/$tag/luci-app-uninstall.run" \
+		"$tmp/luci-app-uninstall.run" || {
+		rm -rf "$tmp"
+		pause
+		return
+	}
+	chmod +x "$tmp/luci-app-uninstall.run"
+	"$tmp/luci-app-uninstall.run"
+	rm -rf "$tmp"
+	pause
+}
+
+self_update() {
+	banner
+	info "${C_BOLD}脚本更新${C_RESET}"
+	echo
+	local tag latest tmp self
+	tag="$(gh_latest_tag "$REPO")" || {
+		err "无法获取最新版本"
+		pause
+		return
+	}
+	latest="${tag#v}"
+	info "本地版本 v$VERSION · 远程版本 $tag"
+	if [[ "$latest" == "$VERSION" ]]; then
+		ok "已是最新版本"
+		pause
+		return
+	fi
+	confirm "更新到 $tag？" || return
+	tmp="$(mktemp -d)"
+	run_async "下载新版向导" download \
+		"https://github.com/$REPO/releases/download/$tag/zerowrt" "$tmp/zerowrt" || {
+		rm -rf "$tmp"
+		pause
+		return
+	}
+	download "https://github.com/$REPO/releases/download/$tag/zerowrt.sha256" "$tmp/zerowrt.sha256" || {
+		err "无法下载校验文件"
+		rm -rf "$tmp"
+		pause
+		return
+	}
+	verify_sha256 "$tmp/zerowrt" "$tmp/zerowrt.sha256" || {
+		err "sha256 校验失败"
+		rm -rf "$tmp"
+		pause
+		return
+	}
+	self="$(readlink -f "$0")"
+	cp "$self" "$self.bak"
+	chmod +x "$tmp/zerowrt"
+	# Atomic replace on the same filesystem; .bak stays for manual rollback.
+	mv "$tmp/zerowrt" "$self.new" && mv "$self.new" "$self"
+	rm -rf "$tmp"
+	ok "已更新到 $tag（旧版备份 $self.bak）"
+	pause
+}
+
+basic_menu() {
+	while true; do
+		case "$(menu "基本设置" "重置 Root 密码" "恢复出厂设置" "检测固件更新" "恢复插件源")" in
+		1) reset_password ;; 2) factory_reset ;; 3) firmware_update ;; 4) restore_feeds ;;
+		*) return ;;
+		esac
+	done
+}
+
+network_menu() {
+	while true; do
+		case "$(menu "网络设置" "LAN 设置（IP / 掩码 / 网关）" "网口划分（LAN / WAN）" "WAN 上网方式" "IPv6 开关" "连通性检测" "网络测速")" in
+		1) set_lan ;; 2) set_ports ;; 3) set_wan ;; 4) toggle_ipv6 ;;
+		5) connectivity ;; 6) speedtest ;;
+		*) return ;;
+		esac
+	done
+}
+
+plugin_menu() {
+	while true; do
+		case "$(menu "插件市场" "OpenBox" "AdGuardHome" "高级卸载")" in
+		1) install_openbox ;; 2) install_adguard ;; 3) install_uninstall ;;
+		*) return ;;
+		esac
+	done
+}
+
+main() {
+	case "${1:-}" in
+	version | --version | -v)
+		echo "zerowrt-wizard $VERSION"
+		return
+		;;
+	arch) arch_tag ;;
+	keep)
+		mkdir -p "$STATE_DIR"
+		touch "$KEEP_FILE"
+		ok "网络配置已保留，回滚已取消"
+		;;
+	status)
+		echo "firmware: $(fw_version)"
+		echo "lan: $(lan_ip)"
+		echo "wan: $(wan_proto)"
+		echo "arch: $(arch_raw) ($(arch_tag 2>/dev/null || echo unsupported))"
+		echo "wizard: $VERSION"
+		;;
+	help | --help | -h)
+		cat <<EOF
+ZeroWrt 设置向导 v$VERSION
+用法: zerowrt [version|arch|status|keep]
+无参数启动交互向导；keep 确认保留新网络配置（取消 120 秒回滚）。
+EOF
+		;;
+	"")
+		while true; do
+			case "$(menu "主菜单" "基本设置" "网络设置" "插件市场" "脚本更新" "退出")" in
+			1) basic_menu ;; 2) network_menu ;; 3) plugin_menu ;; 4) self_update ;;
+			*)
+				banner
+				info "再见 👋"
+				return
+				;;
+			esac
+		done
+		;;
+	*)
+		err "未知参数: $1"
+		return 2
+		;;
+	esac
+}
+
+main "$@"
