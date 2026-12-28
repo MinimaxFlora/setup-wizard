@@ -116,51 +116,17 @@ func (a *App) networkMenu() *menu {
 			}, reportTask("网络测速"))
 		}},
 	}
-	// The keep entry exists only while a safety net is actually armed;
-	// it is never a resident menu item.
-	if remaining, pending := a.svc.PendingRollback(); pending {
-		items = append(items, item{icon: "Enabled", label: "确认保留新网络配置",
-			desc: fmt.Sprintf("剩余 %d 秒，超时自动恢复旧配置", remaining),
-			action: func(a *App) tea.Cmd {
-				out, err := a.svc.KeepNetwork()
-				if err == nil {
-					return tea.Batch(reportTask("保留配置")(a, out, err), a.collectStatus())
-				}
-				return reportTask("保留配置")(a, out, err)
-			}})
-	}
-	if a.svc.HasLastBackup() {
-		items = append(items, item{icon: "Refresh", label: "恢复上次配置",
-			desc: "回到上次改动前的网络配置", action: (*App).restoreLastAction})
-	}
 	items = append(items, item{icon: "Trash", label: "恢复默认网络配置",
 		desc: "LAN 10.0.0.1/24 · WAN DHCP", action: (*App).restoreDefaultAction})
 	return &menu{title: "网络设置", items: items}
 }
 
-// confirmKeepForm is the post-apply confirmation: the change is already
-// live, confirming only disarms the 90-second safety net.
-func (a *App) confirmKeepForm(title, out string) tea.Cmd {
-	return a.openForm(&formModel{
-		title:  title,
-		fields: []field{{label: out + "\n连接正常，确认保留？", confirm: true, yes: true}},
-		submit: func(a *App, v []string) (tea.Cmd, error) {
-			if v[0] != "yes" {
-				a.toast = "未确认，90 秒后自动恢复旧配置"
-				return a.collectStatus(), nil
-			}
-			out, err := a.svc.KeepNetwork()
-			return tea.Batch(reportTask(title)(a, out, err), a.collectStatus()), nil
-		},
-	})
-}
-
-func (a *App) applyAndConfirm(title string, apply func(ctx context.Context) (string, error)) tea.Cmd {
+// applyAndReport runs a network change and reports the result. The
+// change is validated before the first write and applies immediately;
+// there is no post-apply confirmation or rollback timer.
+func (a *App) applyAndReport(title string, apply func(ctx context.Context) (string, error)) tea.Cmd {
 	return a.startTask(title, apply, func(a *App, out string, err error) tea.Cmd {
-		if err != nil {
-			return tea.Batch(reportTask(title)(a, out, err), a.collectStatus())
-		}
-		return tea.Batch(a.confirmKeepForm(title, out), a.collectStatus())
+		return tea.Batch(reportTask(title)(a, out, err), a.collectStatus())
 	})
 }
 
@@ -198,7 +164,7 @@ func (a *App) confirmPortBinding(wanPort string) tea.Cmd {
 	return a.openForm(&formModel{
 		title: "网口绑定 · 确认",
 		fields: []field{{label: summary +
-			"\n立即生效，当前连接可能断开；90 秒内确认保留，超时自动恢复旧配置防失联。应用？", confirm: true}},
+			"\n校验后立即生效，当前连接可能断开，请用当前 LAN 地址重连。应用？", confirm: true}},
 		submit: func(a *App, v []string) (tea.Cmd, error) {
 			if v[0] != "yes" {
 				return nil, nil
@@ -206,25 +172,8 @@ func (a *App) confirmPortBinding(wanPort string) tea.Cmd {
 			for len(a.stack) > 2 {
 				a.stack = a.stack[:len(a.stack)-1]
 			}
-			return a.applyAndConfirm("网口绑定", func(ctx context.Context) (string, error) {
+			return a.applyAndReport("网口绑定", func(ctx context.Context) (string, error) {
 				return a.svc.ApplyPortBinding(ctx, wanPort)
-			}), nil
-		},
-	})
-}
-
-func (a *App) restoreLastAction() tea.Cmd {
-	return a.openForm(&formModel{
-		title: "恢复上次配置",
-		fields: []field{{label: "恢复到上次网络改动前的 network/dhcp/firewall 配置。" +
-			"\n立即生效，当前连接可能断开；若 LAN 地址变回旧地址，请用旧地址重连。" +
-			"\n90 秒内确认保留，超时自动恢复到恢复前的配置。继续？", confirm: true}},
-		submit: func(a *App, v []string) (tea.Cmd, error) {
-			if v[0] != "yes" {
-				return nil, nil
-			}
-			return a.applyAndConfirm("恢复上次配置", func(ctx context.Context) (string, error) {
-				return a.svc.RestoreLast(ctx)
 			}), nil
 		},
 	})
@@ -233,15 +182,16 @@ func (a *App) restoreLastAction() tea.Cmd {
 func (a *App) restoreDefaultAction() tea.Cmd {
 	return a.openForm(&formModel{
 		title: "恢复默认网络配置",
-		fields: []field{{label: "恢复 ZeroWrt 出厂网络：LAN 10.0.0.1/24、默认网口绑定、WAN DHCP，" +
-			"清除拨号账号与旁路由残留，LAN DHCP 恢复开启。" +
-			"\n只动网络配置，不重置整机、不动插件与外观。立即生效，当前连接可能断开，" +
-			"请用 10.0.0.1 重连；90 秒内确认保留，超时自动恢复旧配置。继续？", confirm: true}},
+		fields: []field{{label: "恢复 OpenWrt 官方默认网络配置（LAN 为 ZeroWrt 出厂 10.0.0.1/24）：" +
+			"默认网口绑定、WAN DHCP、WAN6 DHCPv6，清除拨号账号与旁路由残留，" +
+			"LAN DHCP/DHCPv6/RA 与防火墙默认区域恢复开启。" +
+			"\n只动 network/dhcp/firewall，不重置整机、不动插件与外观。" +
+			"校验后立即生效，当前连接可能断开，请用 10.0.0.1 重连。继续？", confirm: true}},
 		submit: func(a *App, v []string) (tea.Cmd, error) {
 			if v[0] != "yes" {
 				return nil, nil
 			}
-			return a.applyAndConfirm("恢复默认网络配置", func(ctx context.Context) (string, error) {
+			return a.applyAndReport("恢复默认网络配置", func(ctx context.Context) (string, error) {
 				return a.svc.RestoreDefaultNetwork(ctx)
 			}), nil
 		},
@@ -370,7 +320,7 @@ func (a *App) guideConfirm() tea.Cmd {
 	}
 	return a.openForm(&formModel{
 		title:  "网络向导 · 确认配置",
-		fields: []field{{label: summary + "\n立即生效，当前连接可能断开；90 秒内确认保留，超时自动恢复旧配置防失联。应用？", confirm: true}},
+		fields: []field{{label: summary + "\n校验后立即生效，当前连接可能断开，请用当前 LAN 地址重连。应用？", confirm: true}},
 		submit: func(a *App, v []string) (tea.Cmd, error) {
 			if v[0] != "yes" {
 				a.guide = nil
@@ -382,7 +332,7 @@ func (a *App) guideConfirm() tea.Cmd {
 			for len(a.stack) > 2 {
 				a.stack = a.stack[:len(a.stack)-1]
 			}
-			return a.applyAndConfirm("网络向导", func(ctx context.Context) (string, error) {
+			return a.applyAndReport("网络向导", func(ctx context.Context) (string, error) {
 				return a.svc.ApplyNetwork(ctx, plan)
 			}), nil
 		},

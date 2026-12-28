@@ -5,4 +5,4 @@ contact_links:
     about: Report security problems privately instead of opening a public issue.
   - name: Documentation
     url: https://github.com/MinimaxFlora/setup-wizard/blob/main/docs/design.md
-    about: Architecture, uci changes, rollback, and update mechanisms explained.
+    about: Architecture, uci changes, network apply, and update mechanisms explained.

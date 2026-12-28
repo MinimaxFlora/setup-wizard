@@ -35,10 +35,10 @@ func (t *tx) addList(key, value string) {
 	}
 }
 
-// ApplyNetwork validates everything, backs up, stages all uci writes,
-// commits, arms the detached rollback watcher, then restarts services.
-// Any failure before commit reverts the staged delta; any failure after
-// commit leaves the 90-second rollback armed.
+// ApplyNetwork validates everything before the first write, stages all
+// uci writes, commits and restarts services immediately. There is no
+// rollback timer: correctness comes from validation up front, and a
+// failed write reverts the staged delta so nothing half-applies.
 func (s *Service) ApplyNetwork(ctx context.Context, p domain.NetworkPlan) (string, error) {
 	sys := s.Sys
 	if err := p.Validate(); err != nil {
@@ -67,11 +67,6 @@ func (s *Service) ApplyNetwork(ctx context.Context, p domain.NetworkPlan) (strin
 	wanZone := system.SectionByName(fwShow, "firewall", "zone", "wan")
 	if lanZone == "" || wanZone == "" {
 		return "", fmt.Errorf("未找到防火墙 lan/wan 区域，已中止")
-	}
-
-	gen := newGeneration()
-	if err := s.backupNetwork(gen); err != nil {
-		return "", err
 	}
 
 	t := &tx{svc: s, ctx: ctx}
@@ -103,25 +98,10 @@ func (s *Service) ApplyNetwork(ctx context.Context, p domain.NetworkPlan) (strin
 		s.applyBypass(t, p, lanZone)
 	}
 
-	if t.err != nil {
-		sys.UCIRevert(ctx, configFiles...)
-		return "", fmt.Errorf("写入网络配置失败，已撤销暂存修改: %w", t.err)
+	if err := s.commitAndRestart(ctx, t, "网络配置"); err != nil {
+		return "", err
 	}
-	if err := sys.UCICommit(ctx, configFiles...); err != nil {
-		sys.UCIRevert(ctx, configFiles...)
-		return "", fmt.Errorf("提交网络配置失败: %w", err)
-	}
-	if err := s.armRollback(gen); err != nil {
-		// Without a watcher the change is unprotected; restore at once.
-		if rerr := s.restoreBackup(gen); rerr != nil {
-			return "", fmt.Errorf("%v；且恢复备份失败: %w", err, rerr)
-		}
-		return "", fmt.Errorf("%v；已恢复原配置", err)
-	}
-	if err := s.restartServices(ctx); err != nil {
-		return "", fmt.Errorf("%w（90 秒内未确认将自动回滚）", err)
-	}
-	return "网络已立即生效。\n\n安全网：90 秒内确认保留则保留新配置；未确认将自动恢复旧配置，防止改错失联。\n若连接已断开，请用新地址重连后运行 `zerowrt keep`，或在向导顶部提示中确认。", nil
+	return fmt.Sprintf("网络已立即生效。\n\nLAN 地址 %s/%d；若连接已断开，请用该地址重连。", p.LANIP, p.Prefix), nil
 }
 
 // applyMainRouter writes the shared DHCP/PPPoE state, clearing every
@@ -261,8 +241,8 @@ func (s *Service) ToggleIPv6(ctx context.Context, enable bool) (string, error) {
 // ApplyPortBinding rebinds which physical port is WAN (the rest join the
 // br-lan bridge), or makes every port LAN when wanPort is "none". It is
 // the standalone port screen's transaction: validate first, stage, commit
-// and restart immediately, with the same 90-second safety net as the
-// network guide because a wrong binding severs the current connection.
+// and restart immediately. No rollback timer; the confirmation screen
+// states the new binding before anything is written.
 func (s *Service) ApplyPortBinding(ctx context.Context, wanPort string) (string, error) {
 	sys := s.Sys
 	ports := sys.Ports()
@@ -295,10 +275,6 @@ func (s *Service) ApplyPortBinding(ctx context.Context, wanPort string) (string,
 		return "", fmt.Errorf("检测到 bridge-vlan 配置，网口绑定暂不支持该拓扑，已中止（请在 LuCI 中调整）")
 	}
 
-	gen := newGeneration()
-	if err := s.backupNetwork(gen); err != nil {
-		return "", err
-	}
 	t := &tx{svc: s, ctx: ctx}
 	t.del("network." + bridge + ".ports")
 	for _, port := range ports {
@@ -322,25 +298,11 @@ func (s *Service) ApplyPortBinding(ctx context.Context, wanPort string) (string,
 			t.set("network.wan6.device", "@wan")
 		}
 	}
-	if t.err != nil {
-		sys.UCIRevert(ctx, configFiles...)
-		return "", fmt.Errorf("写入网口绑定失败，已撤销暂存修改: %w", t.err)
-	}
-	if err := sys.UCICommit(ctx, configFiles...); err != nil {
-		sys.UCIRevert(ctx, configFiles...)
-		return "", fmt.Errorf("提交网口绑定失败: %w", err)
-	}
-	if err := s.armRollback(gen); err != nil {
-		if rerr := s.restoreBackup(gen); rerr != nil {
-			return "", fmt.Errorf("%v；且恢复备份失败: %w", err, rerr)
-		}
-		return "", fmt.Errorf("%v；已恢复原配置", err)
-	}
-	if err := s.restartServices(ctx); err != nil {
-		return "", fmt.Errorf("%w（90 秒内未确认将自动恢复旧配置）", err)
+	if err := s.commitAndRestart(ctx, t, "网口绑定"); err != nil {
+		return "", err
 	}
 	if wanPort == "none" {
-		return "网口绑定已立即生效：全部网口为 LAN，无 WAN。\n\n安全网：90 秒内确认保留；未确认将自动恢复旧配置，防止改错失联。", nil
+		return "网口绑定已立即生效：全部网口为 LAN，无 WAN。", nil
 	}
-	return fmt.Sprintf("网口绑定已立即生效：%s 为 WAN，其余为 LAN。\n\n安全网：90 秒内确认保留；未确认将自动恢复旧配置，防止改错失联。", wanPort), nil
+	return fmt.Sprintf("网口绑定已立即生效：%s 为 WAN，其余为 LAN。", wanPort), nil
 }

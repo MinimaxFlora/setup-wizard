@@ -57,7 +57,8 @@ func (r *recorder) has(substr string) bool {
 
 const netShow = "network.@device[0]=device\nnetwork.@device[0].name='br-lan'\n" +
 	"network.@device[0].type='bridge'\nnetwork.lan=interface\nnetwork.wan=interface\n"
-const fwShow = "firewall.@zone[0]=zone\nfirewall.@zone[0].name='lan'\n" +
+const fwShow = "firewall.@defaults[0]=defaults\n" +
+	"firewall.@zone[0]=zone\nfirewall.@zone[0].name='lan'\n" +
 	"firewall.@zone[1]=zone\nfirewall.@zone[1].name='wan'\n" +
 	"firewall.@forwarding[0].src='lan'\nfirewall.@forwarding[0].dest='wan'\n"
 
@@ -75,9 +76,7 @@ func testService(t *testing.T) (*Service, *recorder, string) {
 	rec := &recorder{network: netShow, fire: fwShow, gets: map[string]string{}}
 	sys := system.New()
 	sys.Root = root
-	sys.StateDir = filepath.Join(root, "state")
 	sys.Exec = rec.exec
-	sys.SpawnWatcher = func(gen string) error { return nil }
 	return New(sys), rec, root
 }
 
@@ -202,51 +201,6 @@ func TestApplyRefusesBridgeVLANAndMissingBridge(t *testing.T) {
 	}
 }
 
-func TestRollbackWatchKeepSupersedeRestore(t *testing.T) {
-	t.Setenv("ZW_ROLLBACK_SECONDS", "0")
-	svc, rec, root := testService(t)
-	plan := domain.NetworkPlan{Mode: domain.ModeDHCP, WANPort: "eth1", LANIP: "10.0.0.1", Prefix: 24}
-	if _, err := svc.ApplyNetwork(context.Background(), plan); err != nil {
-		t.Fatal(err)
-	}
-	genBytes, err := os.ReadFile(svc.Sys.CurrentGenFile())
-	if err != nil {
-		t.Fatal(err)
-	}
-	gen := strings.TrimSpace(string(genBytes))
-	backup := filepath.Join(svc.Sys.RollbackDir(), gen, "network")
-	if info, err := os.Stat(backup); err != nil || info.Mode().Perm() != 0o600 {
-		t.Fatalf("backup perms = %v, %v", info, err)
-	}
-	// Confirmed: watcher does nothing.
-	if _, err := svc.KeepNetwork(); err != nil {
-		t.Fatal(err)
-	}
-	mustWrite(t, filepath.Join(root, "etc/config/network"), "changed\n")
-	if err := svc.RollbackWatch(gen); err != nil {
-		t.Fatal(err)
-	}
-	if b, _ := os.ReadFile(filepath.Join(root, "etc/config/network")); string(b) != "changed\n" {
-		t.Fatal("kept config must not be rolled back")
-	}
-	// Unconfirmed: watcher restores and clears delta.
-	os.Remove(svc.Sys.KeepFile())
-	rec.calls = nil
-	if err := svc.RollbackWatch(gen); err != nil {
-		t.Fatal(err)
-	}
-	if b, _ := os.ReadFile(filepath.Join(root, "etc/config/network")); string(b) != "config x\n" {
-		t.Fatalf("config not restored: %q", b)
-	}
-	if !rec.has("revert network") || !rec.has("/etc/init.d/network restart") {
-		t.Errorf("restore must revert delta and restart: %v", rec.calls)
-	}
-	// Superseded generation does nothing.
-	if err := svc.RollbackWatch("old-gen"); err != nil {
-		t.Fatal(err)
-	}
-}
-
 func TestRestoreFeedsIdempotentAndUpdateFailure(t *testing.T) {
 	svc, rec, root := testService(t)
 	mustWrite(t, filepath.Join(root, "etc/apk/arch"), "x86_64\n")
@@ -310,77 +264,62 @@ func TestPluginAssetForArch(t *testing.T) {
 }
 
 func TestRestoreDefaultNetworkWrites(t *testing.T) {
-	svc, rec, _ := testService(t)
+	svc, rec, root := testService(t)
 	out, err := svc.RestoreDefaultNetwork(context.Background())
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(out, "90 秒") {
-		t.Errorf("output must explain the safety net: %q", out)
+	if strings.Contains(out, "90") || strings.Contains(out, "确认保留") {
+		t.Errorf("no rollback timer wording allowed: %q", out)
 	}
 	for _, want := range []string{
+		"add_list network.@device[0].ports=eth0",
+		"add_list network.@device[0].ports=eth2",
+		"set network.lan.proto=static",
 		"add_list network.lan.ipaddr=10.0.0.1/24",
+		"set network.lan.ip6assign=60",
 		"set network.wan.device=eth1",
 		"set network.wan.proto=dhcp",
+		"set network.wan6.proto=dhcpv6",
+		"set network.wan6.device=@wan",
 		"delete network.wan.username",
 		"delete network.wan.password",
 		"delete network.lan.gateway",
 		"delete network.lan.dns",
+		"delete dhcp.lan.ignore",
 		"delete dhcp.lan.dhcp_option",
 		"set dhcp.lan.dhcpv4=server",
 		"set dhcp.lan.dhcpv6=server",
 		"set dhcp.lan.ra=server",
 		"set dhcp.lan.start=100",
 		"set dhcp.lan.limit=150",
-		"set firewall.@zone[0].masq=0",
+		"set dhcp.lan.leasetime=12h",
+		"set dhcp.wan.ignore=1",
+		"set firewall.@defaults[0].input=DROP",
+		"set firewall.@defaults[0].forward=DROP",
+		"set firewall.@defaults[0].synflood_protect=1",
+		"add_list firewall.@zone[0].network=lan",
+		"set firewall.@zone[0].input=ACCEPT",
+		"delete firewall.@zone[0].masq",
+		"add_list firewall.@zone[1].network=wan",
+		"add_list firewall.@zone[1].network=wan6",
+		"set firewall.@zone[1].input=DROP",
 		"set firewall.@zone[1].masq=1",
+		"set firewall.@zone[1].mtu_fix=1",
 		"commit network",
+		"/etc/init.d/network restart",
 	} {
 		if !rec.has(want) {
 			t.Errorf("missing call %q in %v", want, rec.calls)
 		}
 	}
-	if !svc.HasLastBackup() {
-		t.Error("applying must leave a restorable last configuration")
+	if rec.has("ports=eth1") {
+		t.Error("WAN port must not be in the LAN bridge")
 	}
-	for _, f := range []string{"network", "dhcp", "firewall"} {
-		info, err := os.Stat(filepath.Join(svc.Sys.LastBackupDir(), f))
-		if err != nil || info.Mode().Perm() != 0o600 {
-			t.Errorf("last backup %s perms = %v, %v", f, info, err)
-		}
-	}
-}
-
-func TestRestoreLastSwapsAndArmsSafetyNet(t *testing.T) {
-	svc, rec, root := testService(t)
-	plan := domain.NetworkPlan{Mode: domain.ModeDHCP, WANPort: "eth1", LANIP: "10.0.0.1", Prefix: 24}
-	if _, err := svc.ApplyNetwork(context.Background(), plan); err != nil {
-		t.Fatal(err)
-	}
-	mustWrite(t, filepath.Join(root, "etc/config/network"), "broken\n")
-	rec.calls = nil
-	out, err := svc.RestoreLast(context.Background())
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !strings.Contains(out, "90 秒") {
-		t.Errorf("output must explain the safety net: %q", out)
-	}
-	if b, _ := os.ReadFile(filepath.Join(root, "etc/config/network")); string(b) != "config x\n" {
-		t.Fatalf("last config not restored: %q", b)
-	}
-	// The pre-restore state is now the last configuration (undoable).
-	if b, _ := os.ReadFile(filepath.Join(svc.Sys.LastBackupDir(), "network")); string(b) != "broken\n" {
-		t.Fatalf("last backup not swapped: %q", b)
-	}
-	if remaining, pending := svc.PendingRollback(); !pending || remaining <= 0 || remaining > 90 {
-		t.Fatalf("pending = %v remaining = %d", pending, remaining)
-	}
-	if _, err := svc.KeepNetwork(); err != nil {
-		t.Fatal(err)
-	}
-	if _, pending := svc.PendingRollback(); pending {
-		t.Fatal("confirmed change must not stay pending")
+	// No last-configuration slot is kept: the official default is the
+	// only restore target.
+	if _, err := os.Stat(filepath.Join(root, "etc/zerowrt-wizard")); !os.IsNotExist(err) {
+		t.Errorf("last-network slot must not be created: %v", err)
 	}
 }
 

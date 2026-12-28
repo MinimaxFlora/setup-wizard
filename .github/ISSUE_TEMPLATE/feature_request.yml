@@ -8,8 +8,8 @@ body:
     attributes:
       value: |
         The wizard stays a single self-contained script whose changes go
-        through `uci`, with a 90-second rollback on anything that can cut
-        connectivity. Requests that fit that model are much easier to land.
+        through `uci`, validated before writing and applied immediately
+        with no rollback timer. Requests that fit that model are much easier to land.
   - type: textarea
     id: problem
     attributes:

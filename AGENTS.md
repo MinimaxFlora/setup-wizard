@@ -16,12 +16,12 @@ behavior.
 ## Layout
 
 - `cmd/zerowrt` — Cobra entry point, appearance/render flags, subcommands
-  (including the hidden `rollback-watch`).
+.
 - `internal/domain` — pure validation (network plan, ports, netmask,
   version compare), no I/O; `internal/mirror` — acceleration-source
   allowlist and download URL wrapping; `internal/system` —
   uci/exec/download/arch/port helpers; `internal/features` — business
-  logic (basic, network, rollback, plugins, update, feeds, connectivity).
+  logic (basic, network, restore, plugins, update, feeds, connectivity).
 - `internal/theme` + `internal/ui` + `internal/icons` — EasySB skins,
   UI kit components, and icon sets; `internal/tui` — the single
   full-screen App (navigation stack, menu/form/task/report screens) built
@@ -53,22 +53,18 @@ behavior.
   Preserve license/security headers (including the EasySB attribution).
   Comment cleanups never change logic.
 - Configuration changes go through `uci`, never by editing `/etc/config/*`
-  directly (the rollback watcher / restore-last putting back whole backup
-  files is the sole exception, because `uci` cannot replace a package
-  wholesale without leaving residue).
-- Maintainer decision: everything applies immediately; ordinary settings
-  (mirror, appearance, IPv6, plugins) have no timer at all. Only changes
-  that can cut the current ttyd/SSH connection — LAN IP, port binding,
-  main/side-router mode, and the two network restores — go through the
-  network backup + detached (`setsid`) rollback watcher
-  (`rollback-watch <generation>`) as a narrow 90-second safety net, the
-  same idea as LuCI's apply rollback: live at once, confirm within
-  90 seconds or the old config returns, so a typo cannot lock the user
-  out of a headless router. The confirm entry exists only while a change
-  is pending, never as a resident menu item. Validate all input before
-  the first `uci` write, and revert staged writes on failure. Before
-  every network change, snapshot the three configs (0600) into the
-  persistent last-configuration slot for one-tap restore.
+  directly.
+- Maintainer decision: everything applies immediately, with no rollback
+  timer of any kind — no watcher, no confirm-to-keep entry. Correctness
+  is enforced inside the software instead: validate all input (parameters,
+  subnets, port existence, at least one LAN port) before the first `uci`
+  write, show a summary confirmation stating what will change and which
+  address to reconnect at, revert staged writes on failure, and never
+  swallow errors. If a configuration is messed up, the recovery path is
+  **Restore default network configuration**, which returns
+  network/dhcp/firewall to the official OpenWrt default structure (LAN at
+  ZeroWrt's factory 10.0.0.1/24). There is deliberately no "restore last
+  configuration": the previous state may itself be broken.
 - Preserve these invariants unless the task explicitly changes them:
   LAN addresses in CIDR list form (`add_list network.lan.ipaddr=<ip>/<prefix>`);
   PPPoE writes an explicit `wan6` on `@wan`; feed restore stays idempotent

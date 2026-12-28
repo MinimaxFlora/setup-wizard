@@ -2,7 +2,7 @@
 
 This document describes how the ZeroWrt terminal setup wizard is built: its
 architecture, the `uci` changes behind every menu entry, the network
-rollback mechanism, the download acceleration sources, and the update
+network apply path, the download acceleration sources, and the update
 flows. It is the reference for changing behavior without breaking the
 invariants users rely on.
 
@@ -13,7 +13,7 @@ packaged by the OpenWrt `Makefile` in this repository as `setup-wizard`
 (dependencies `ca-bundle`; build deps `golang1.27/host`, vendored modules).
 The package installs it as `/usr/bin/zerowrt` with a `/usr/bin/ZeroWrt`
 symlink, so both spellings start the same program. The current version is
-2.1.1.
+2.1.2.
 
 Since 2.1.0 the UI is built from the UI components and styling of EasySB,
 another project by the same author (MinimaxFlora); the adapted files carry
@@ -24,13 +24,13 @@ Charm dependencies moved to `charm.land` v2 (`bubbletea/v2`, `bubbles/v2`,
 
 Design constraints, in priority order:
 
-1. **Never lock the user out.** Any change that can sever the connection is
-   applied under a timed automatic rollback (see
-   [Network rollback](#network-rollback)).
+1. **Validate before writing, apply immediately.** There is no rollback
+   timer; correctness is enforced inside the software — full validation
+   before the first write, a summary confirmation, staged-write revert
+   on failure (see [Network apply](#network-apply-and-restore-default)).
 2. **All configuration through `uci`.** Menu actions never edit
    `/etc/config/*` directly, so the result is identical to what LuCI or a
-   hand-written `uci` session would produce. The sole exception is the
-   rollback watcher restoring its own backups.
+   hand-written `uci` session would produce.
 3. **One static binary.** Built per architecture from vendored Go modules,
    so the OpenWrt build needs no network access.
 4. **Verified downloads.** Anything fetched from the network and executed
@@ -48,7 +48,7 @@ The program is split into packages:
 | `internal/domain` | Pure validation: network plan, ports, netmask, version comparison (no I/O) |
 | `internal/mirror` | Acceleration-source allowlist, URL wrapping, latest-tag resolution |
 | `internal/system` | `uci`/command execution, downloads, architecture, port enumeration, status probes |
-| `internal/features` | Business logic: basic, network, rollback, plugins, update, feeds, connectivity |
+| `internal/features` | Business logic: basic, network, restore, plugins, update, feeds, connectivity |
 | `internal/theme` | EasySB skins and dark/light palettes |
 | `internal/ui` | EasySB UI kit components (panels, tables, list rows) |
 | `internal/icons` | EasySB icon sets (`symbols` / `ascii`) |
@@ -94,8 +94,6 @@ With no arguments the wizard is interactive. Non-interactive subcommands:
 | `version` / `--version` / `-v` | Print `setup-wizard <version>` |
 | `arch` | Print the plugin architecture tag: `x64` for `x86_64`, `arm64` for `aarch64*`; fails on anything else |
 | `status` | Print firmware, LAN network, WAN protocol, architecture (raw and tag), wizard version |
-| `keep` | Confirm the new network configuration and cancel a pending rollback |
-| `rollback-watch <generation>` | Hidden; the detached rollback watcher (see below), not a user command |
 | `help` / `--help` / `-h` | Print usage |
 
 Note the two architecture spellings: `arch` prints the plugin tag
@@ -113,9 +111,6 @@ is what makes the program testable off-device:
 | `ZW_APK` | `apk` | Package manager binary |
 | `ZW_OTA` | `/usr/bin/ota` | ZeroWrt firmware OTA tool |
 | `ZW_ROOT` | *(empty)* | Prefix for `/etc/...` paths |
-| `ZW_STATE_DIR` | `/tmp/zerowrt-wizard` | Rollback backups, keep-file, task logs |
-| `ZW_NO_ROLLBACK` | *(unset)* | Disable arming the rollback watcher (tests) |
-| `ZW_ROLLBACK_SECONDS` | `90` | Rollback delay in seconds (tests) |
 | `SETUP_WIZARD_SKIN` | `jade` | Skin: `jade`/`aurora`/`ember`/`graphite` |
 | `SETUP_WIZARD_THEME` | *(follow terminal)* | `dark` or `light` |
 | `SETUP_WIZARD_ICONS` | `symbols` | Icon set: `symbols` or `ascii` |
@@ -231,8 +226,7 @@ Off: the mirror image (`ipv6=0`, `wan6.proto=none`, both LAN services
 `disabled`). Enabling is refused in side-router mode (`wan.proto=none`):
 a side-router must not advertise itself. It commits `network` and `dhcp`
 (reverting staged writes on failure) and restarts `network` and `odhcpd`
-directly — no rollback, because toggling IPv6 cannot cut the IPv4
-management path.
+directly, like every other setting: validated first, applied at once.
 
 ### Basic settings
 
@@ -246,56 +240,47 @@ management path.
   `luci-app-netspeedtest` when present (its JSON bandwidth fields are
   bytes/second and are converted to Mbps).
 
-## Network rollback
+## Network apply and restore default
 
-Maintainer decision: everything applies immediately and ordinary
-settings have no timer. The rollback is only a narrow safety net for
-the changes that can sever the current ttyd/SSH session (LAN IP, port
-binding, main/side-router mode, network restores), modelled on LuCI's
-90-second apply rollback: live at once, confirm within 90 seconds or
-the old configuration returns, so a typo cannot lock the user out of a
-headless router. The confirm entry appears only while a change is
-pending (post-apply page, wizard top banner, network menu), never as a
-resident item. Port binding is a standalone menu entry listing every
-physical port with its role and link state (exclusive assignment,
-all-LAN explicit), following iStoreOS quickstart's separate interface
-page; the guide's side-router form pre-fills gateway/DNS and a `.2`
-LAN suggestion from the detected upstream, like quickstart's auto-fill,
-and the DHCP pool is recalculated for the LAN prefix. Before every
-network change the previous three configs are also snapshotted (0600)
-to `/etc/zerowrt-wizard/last-network/` for "restore last
-configuration"; "restore default network configuration" returns LAN
-10.0.0.1/24, default port binding, and WAN DHCP without a factory
-reset. Sequence for every rollback-protected change:
+Maintainer decision: everything applies immediately, with no rollback
+timer of any kind — no watcher process, no confirm-to-keep entry, no
+countdown. Correctness is enforced inside the software instead:
 
-1. The plan is fully validated (see above) before anything is written.
-2. A backup snapshots `/etc/config/network`, `dhcp`, and `firewall` into
-   `$ZW_STATE_DIR/rollback/<generation>/`, with mode `0600` — the network
-   config can contain the PPPoE password. Each apply gets a fresh
-   generation ID.
-3. The `uci` writes are staged; any failure reverts the staged delta and
-   aborts with nothing committed. Then `network`, `dhcp`, and `firewall`
-   are committed.
-4. The rollback watcher is armed: the wizard re-executes itself as the
-   hidden `rollback-watch <generation>` subcommand in a detached `setsid`
-   process, then restarts the `network`, `dnsmasq`, and `firewall`
-   services. If arming fails, the backup is restored immediately — an
-   unprotected change is never left in place.
-5. The watcher sleeps 90 seconds (`ZW_ROLLBACK_SECONDS`), then exits
-   silently if the keep-file records *its* generation; a superseded
-   generation (a newer apply has armed since) also exits silently.
-   Otherwise it restores its generation's three backup files, clears
-   staged `uci` deltas, and restarts the three services.
-6. The user confirms either in the wizard ("connection OK, keep?") or,
-   after reconnecting at the new address, by running `zerowrt keep`,
-   which records the current generation in the keep-file.
+1. The plan is fully validated before anything is written: parameters,
+   subnet relationships, port existence, at least one LAN port, bridge
+   topology (`br-lan` must exist; bridge-vlan is refused, never guessed).
+2. The summary confirmation states exactly what will change and which
+   LAN address to reconnect at.
+3. The `uci` writes are staged through one transaction helper; any
+   failure reverts the staged delta and aborts with nothing committed.
+   Errors are never swallowed.
+4. `network`, `dhcp`, and `firewall` are committed and the `network`,
+   `dnsmasq`, `odhcpd`, and `firewall` services restart at once.
 
-Because the watcher is an independent process — not a goroutine, not a
-subshell of the wizard — it fires even if the wizard exits or the SSH
-session drops mid-apply, the exact failure it exists for. Generations make
-repeated applies safe: a stale keep can never cancel a newer rollback, and
-an old watcher never restores over a newer configuration.
-`ZW_NO_ROLLBACK=1` disarms it for tests.
+Port binding is a standalone menu entry listing every physical port
+with its role and link state (exclusive assignment, all-LAN explicit),
+following iStoreOS quickstart's separate interface page; the guide's
+side-router form pre-fills gateway/DNS and a `.2` LAN suggestion from
+the detected upstream, like quickstart's auto-fill, and the DHCP pool
+is recalculated for the LAN prefix.
+
+If a configuration is messed up, the recovery path is **Restore
+default network configuration**: it returns `network`/`dhcp`/`firewall`
+to the official OpenWrt default structure, kept in the program as an
+explicit, testable definition (`officialDefault` in
+`internal/features/restore.go`): br-lan bridge with the default port
+binding, LAN static with `ip6assign 60`, WAN DHCP, WAN6 DHCPv6 on
+`@wan`, no PPPoE/bypass residue, LAN `dhcpv4`/`dhcpv6`/`ra` server
+with pool start 100 / limit 150 / leasetime 12h, `dhcp.wan` ignored,
+and fw4's shipped defaults (input/forward DROP, output ACCEPT,
+synflood and drop_invalid on), lan zone ACCEPT-all, wan zone
+DROP-in/forward with `masq` and `mtu_fix`, and the `lan → wan`
+forwarding. The one deviation from upstream is the LAN address:
+ZeroWrt's factory `10.0.0.1/24` instead of `192.168.1.1/24`, matching
+a firmware reset on this device. It is not a factory reset: plugins,
+mirror, and appearance are untouched. There is deliberately no
+"restore last configuration" — the previous state may itself be
+broken; the official default is the one known-good target.
 
 ## Plugin feeds
 
@@ -382,7 +367,7 @@ together, with the tag matching the version inside the binary.
 - `internal/features` — the exact staged `uci` writes for DHCP, PPPoE
   (including bypass-leftover cleanup), and bypass mode; failure revert
   and password redaction; refusal on missing `br-lan` / `bridge-vlan`;
-  rollback watcher keep/supersede/restore; feed-restore idempotence;
+  official-default restore write set; feed-restore idempotence;
   firmware-check output parsing.
 - `internal/theme`, `internal/icons`, `internal/ui`, `internal/tui` —
   skin completeness and identity, glyph widths, table layout, snapshot
@@ -397,9 +382,9 @@ shellcheck on `scripts/*.sh`.
 
 Mocked tests prove the `uci` writes and control flow; they do not prove
 behavior on real hardware. Changes to network actions should additionally
-be exercised on a device (or at least a VM) before release, including the
-rollback path: apply a change, do not confirm, and watch the old
-configuration come back after 90 seconds.
+be exercised on a device (or at least a VM) before release: apply each
+mode, port binding, and the official-default restore, and reconnect at
+the address the summary screen stated.
 
 ## Invariants
 
@@ -413,9 +398,8 @@ Preserve these unless a change explicitly sets out to change them:
   plugin installers likewise run only after checksum verification.
 - All input is validated before the first `uci` write; staged writes are
   reverted on failure.
-- Configuration changes go through `uci` only (the rollback watcher
-  restoring its own backups is the sole exception), and anything that can
-  cut connectivity goes through the backup + detached rollback watcher.
+- Configuration changes go through `uci` only, apply immediately, and
+  never arm a rollback timer.
 - Secrets never appear in error messages, logs, docs, or tests.
 
 ## Extending the wizard
@@ -424,8 +408,8 @@ Preserve these unless a change explicitly sets out to change them:
   `internal/features`, and wire the menu/form/task screens in
   `internal/tui`, reusing the EasySB components in `internal/ui`,
   `internal/theme`, and `internal/icons`.
-- Validate all input before the first `uci` write; route anything that can
-  cut connectivity through the network backup/rollback path.
+- Validate all input before the first `uci` write; anything that can cut
+  connectivity needs a summary confirmation stating the reconnect address.
 - Verify downloads; never execute a fetched file that failed verification.
 - Add a test for the new `uci` writes, and update all five READMEs
   plus this document in the same change.

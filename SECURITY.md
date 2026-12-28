@@ -45,8 +45,10 @@ That makes the following properties part of the security boundary:
 - **Plugin downloads are verified when upstream ships a checksum**, and are
   fetched over HTTPS from the upstream project's GitHub releases or from the
   signed ZeroWrt package feeds.
-- **Network changes roll back automatically** after 90 seconds unless the
-  user confirms them, so a bad change cannot permanently lock the owner out.
+- **Network changes are validated before any write** and apply
+  immediately with no rollback timer; the summary confirmation states the
+  reconnect address, and Restore default network configuration returns
+  the network to the official OpenWrt default (LAN `10.0.0.1/24`).
 - **Passwords are never echoed** while typing, and the wizard never prints
   stored credentials back to the terminal or into logs.
 

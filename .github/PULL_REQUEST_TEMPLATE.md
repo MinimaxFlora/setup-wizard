@@ -24,9 +24,9 @@
 ## Safety checklist
 
 - [ ] Configuration changes go through `uci`, not direct `/etc/config/*` edits
-- [ ] Anything that can cut connectivity goes through
-      `backup_network` + `apply_network` (90-second rollback stays armed),
-      and the rollback path was exercised or is unchanged
+- [ ] Anything that can cut connectivity is fully validated before the
+      first `uci` write, applies immediately with no rollback timer, and
+      the summary confirmation states the reconnect address
 - [ ] All input is validated before the first `uci` write
 - [ ] Downloads remain checksum-verified; self-update still requires SHA-256
 - [ ] No secrets (passwords, tokens, subscription URLs) in code, tests, or logs
@@ -35,4 +35,4 @@
 
 - [ ] All five READMEs updated together (fully translated, no English fallback),
       or no user-facing change
-- [ ] `docs/design.md` updated, or no architecture/`uci`/rollback/update change
+- [ ] `docs/design.md` updated, or no architecture/`uci`/network-apply/update change

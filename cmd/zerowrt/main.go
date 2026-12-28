@@ -37,7 +37,7 @@ func main() {
 				st := sys.CollectStatus(ctx)
 				fmt.Printf("firmware: %s\nlan: %s\nwan: %s\narch: %s (%s)\nwizard: %s\n",
 					st.Firmware, st.LANNet, st.WANProto, st.Arch, st.ArchTag, st.Version)
-				fmt.Println("非交互终端：请用 zerowrt status / keep / arch，或在 SSH 终端中运行 zerowrt")
+				fmt.Println("非交互终端：请用 zerowrt status / arch，或在 SSH 终端中运行 zerowrt")
 				return nil
 			}
 			return app.Run()
@@ -74,21 +74,6 @@ func main() {
 				st := sys.CollectStatus(ctx)
 				fmt.Printf("firmware: %s\nlan: %s\nwan: %s\narch: %s (%s)\nwizard: %s\n",
 					st.Firmware, st.LANNet, st.WANProto, st.Arch, st.ArchTag, st.Version)
-			},
-		},
-		&cobra.Command{
-			Use: "keep", Short: "确认保留新网络配置（取消 90 秒回滚）",
-			RunE: func(cmd *cobra.Command, args []string) error {
-				out, err := svc.KeepNetwork()
-				fmt.Println(out)
-				return err
-			},
-		},
-		&cobra.Command{
-			// Detached by armRollback via setsid; not a user command.
-			Use: "rollback-watch <generation>", Hidden: true, Args: cobra.ExactArgs(1),
-			RunE: func(cmd *cobra.Command, args []string) error {
-				return svc.RollbackWatch(args[0])
 			},
 		},
 	)

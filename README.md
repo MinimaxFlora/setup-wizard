@@ -63,22 +63,20 @@ The main menu has six entries: **Basic settings**, **Network settings**,
 - **Speed test** — uses the Ookla binary from `luci-app-netspeedtest` when
   present.
 
-Everything applies **immediately** — there is no waiting timer on ordinary
-settings (acceleration source, appearance, IPv6, plugins). Only the three
-change classes that can sever your current ttyd/SSH session — LAN IP, port
-binding, and main/side-router mode — carry a narrow safety net, the same
-idea as LuCI's apply rollback: the change goes live at once, and if you do
-not confirm within 90 seconds (in the wizard, or with `zerowrt keep` after
-reconnecting at the new address) the previous `network`/`dhcp`/`firewall`
-configuration is restored so a typo cannot lock you out of a headless
-router. The confirm entry only appears while such a change is pending;
-there is no resident menu item. Before every network change the previous
-configuration is also kept as the restorable "last configuration"
-(**Restore last configuration**), and **Restore default network
-configuration** returns LAN to `10.0.0.1/24`, default port binding, and
-WAN DHCP without a factory reset. **Port binding** is its own menu entry:
-every physical port is listed with its current LAN/WAN role and link
-state; pick the WAN port and the rest become LAN, or make all ports LAN.
+Everything applies **immediately** — there is no rollback timer on any
+setting. Correctness is enforced before anything is written: parameters,
+subnets and ports are fully validated, the summary screen states exactly
+what will change and which address to reconnect at, and a failed write
+reverts the staged delta so nothing half-applies. If a configuration is
+messed up, **Restore default network configuration** returns
+`network`/`dhcp`/`firewall` to the official OpenWrt default structure
+(LAN at ZeroWrt's factory `10.0.0.1/24`, default port binding, WAN DHCP,
+WAN6 DHCPv6, LAN DHCP/DHCPv6/RA on, fw4 default zones and forwarding)
+without a factory reset; there is deliberately no "restore last
+configuration", because the previous state may itself be broken.
+**Port binding** is its own menu entry: every physical port is listed
+with its current LAN/WAN role and link state; pick the WAN port and the
+rest become LAN, or make all ports LAN.
 
 ### Plugin market
 
@@ -157,7 +155,6 @@ zerowrt            # interactive wizard (ZeroWrt works too)
 zerowrt status     # firmware, LAN, WAN, architecture, wizard version
 zerowrt version    # wizard version
 zerowrt arch       # release architecture tag: x64 or arm64
-zerowrt keep       # keep the new network config, cancel the rollback
 zerowrt help       # usage
 ```
 
@@ -182,9 +179,10 @@ checks, `zerowrt --render --width 100 --height 36` renders a single frame
 and exits.
 
 > [!WARNING]
-> Applying LAN, port, or WAN changes interrupts your connection. Reconnect
-> at the new address and confirm within 90 seconds, or the wizard rolls the
-> network configuration back automatically.
+> Applying LAN, port, or WAN changes interrupts your connection and takes
+> effect at once — there is no automatic rollback. Check the summary
+> screen, then reconnect at the LAN address it shows. If the result is
+> wrong, use **Restore default network configuration** (LAN `10.0.0.1`).
 
 ## Development
 
@@ -201,8 +199,8 @@ shellcheck scripts/*.sh
 
 CI additionally checks that the `Makefile` package version matches the
 version in the code. See [docs/design.md](docs/design.md) for the
-architecture, the `uci` changes behind each menu entry, the rollback
-mechanism, and the update flow. Contributions are welcome — read
+architecture, the `uci` changes behind each menu entry, the network apply
+path, and the update flow. Contributions are welcome — read
 [CONTRIBUTING.md](CONTRIBUTING.md) first.
 
 ## License

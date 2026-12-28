@@ -30,7 +30,6 @@ func testApp(t *testing.T) *App {
 	}
 	sys := system.New()
 	sys.Root = root
-	sys.StateDir = filepath.Join(root, "state")
 	sys.Exec = func(ctx context.Context, stdin, name string, args ...string) (string, error) {
 		return "", nil
 	}
@@ -99,12 +98,12 @@ func TestFormValidationKeepsOpen(t *testing.T) {
 	}
 }
 
-func TestNetworkMenuHasNoResidentKeepItem(t *testing.T) {
+func TestNetworkMenuHasNoKeepOrRestoreLastItem(t *testing.T) {
 	a := testApp(t)
 	m := a.networkMenu()
 	for _, it := range m.items {
-		if strings.Contains(it.label, "确认保留") {
-			t.Fatal("keep entry must not be resident without a pending change")
+		if strings.Contains(it.label, "确认保留") || strings.Contains(it.label, "恢复上次") {
+			t.Fatalf("menu must not offer keep/restore-last: %q", it.label)
 		}
 	}
 	found := map[string]bool{}

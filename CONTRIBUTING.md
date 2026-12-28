@@ -51,12 +51,11 @@ behavior is covered — especially for anything that writes `uci` configuration.
   quirks, risks, and decisions. Keep license and security headers intact.
   Comment-only changes must never alter logic.
 - **All configuration goes through `uci`.** Never edit `/etc/config/*`
-  directly from a menu action; the only exception is the rollback watcher
-  restoring its own backups.
-- **Network changes must be rollback-safe.** Anything that can cut the user's
-  connection goes through `backup_network` + `apply_network`, so the
-  90-second automatic rollback stays armed. See
-  [docs/design.md](docs/design.md#network-rollback).
+  directly from a menu action.
+- **Network changes apply immediately, with no rollback timer.** Safety
+  comes from validating everything before the first write, a summary
+  confirmation, and reverting staged writes on failure. See
+  [docs/design.md](docs/design.md#network-apply-and-restore-default).
 - **Validate before writing.** Reject invalid IPs, netmasks, and empty
   credentials before the first `uci` write, so a typo never leaves a
   half-applied configuration.
@@ -74,7 +73,7 @@ behavior is covered — especially for anything that writes `uci` configuration.
   change user-facing behavior, update all five READMEs in the same pull
   request — no English fallback text left in a translated file.
 - `docs/` is English-only and explains the design; update
-  [docs/design.md](docs/design.md) when architecture, `uci` writes, rollback,
+  [docs/design.md](docs/design.md) when architecture, `uci` writes, network apply,
   or the update mechanism change.
 
 ## Pull requests
@@ -82,7 +81,7 @@ behavior is covered — especially for anything that writes `uci` configuration.
 - Keep each pull request to one topic; batch related changes instead of
   stacking many small commits.
 - Describe what changed, why, and how you tested it. For network changes,
-  state explicitly how the rollback path was exercised.
+  state explicitly how validation and the apply path were exercised.
 - Fill in the pull request template checklist honestly — "not tested on real
   hardware" is a perfectly acceptable answer; claiming otherwise is not.
 

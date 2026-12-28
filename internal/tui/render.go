@@ -18,10 +18,6 @@ import (
 func (a *App) frame() string {
 	w := a.frameWidth()
 	lines := []string{a.statusStrip(w)}
-	if remaining, pending := a.svc.PendingRollback(); pending && a.form == nil && a.task == nil {
-		lines = append(lines, a.style().Accented(a.ic.Warn+
-			" 网络改动已立即生效，"+itoa(remaining)+" 秒内请到「网络设置」确认保留，超时自动恢复旧配置防失联"))
-	}
 	switch {
 	case a.form != nil:
 		lines = append(lines, a.formCard(w)...)
@@ -134,5 +130,3 @@ func wrapLines(text string, w int) []string {
 	}
 	return out
 }
-
-func itoa(n int) string { return fmt.Sprint(n) }
