@@ -13,8 +13,8 @@ packaged by the OpenWrt `Makefile` in this repository as `setup-wizard`
 (dependencies `ca-bundle`; build deps `golang1.27/host`, vendored modules).
 The package installs it as `/usr/bin/zerowrt` with a `/usr/bin/ZeroWrt`
 symlink, so both spellings start the same program. The current version is
-1.0.0, the first release; fixes are published by re-releasing the same
-v1.0.0 tag rather than stacking new tags (see
+1.0.0; fixes and features are published by overwriting the v1.0.0
+release assets rather than stacking new tags (see
 [docs/standards.md](standards.md)).
 
 The UI is built from the UI components and styling of EasySB,
@@ -47,6 +47,7 @@ The program is split into packages:
 | Package | Contents |
 | --- | --- |
 | `cmd/zerowrt` | Cobra entry point, flags, and subcommands |
+| `internal/i18n` | Embedded per-language string tables (43 LuCI languages), coded errors |
 | `internal/domain` | Pure validation: network plan, ports, netmask, version comparison (no I/O) |
 | `internal/mirror` | Acceleration-source allowlist, URL wrapping, latest-tag resolution |
 | `internal/system` | `uci`/command execution, downloads, architecture, port enumeration, status probes |
@@ -60,8 +61,15 @@ The program is split into packages:
 
 There is one App owning the whole terminal: a navigation stack of menus,
 plus form, task (long-running operation with progress), and report
-screens. The main menu offers, in order: Basic settings, Network settings,
-Plugin market, Acceleration source, Script update, and Appearance.
+screens. The main menu offers, in order: Network settings, Plugin
+market, Basic settings, and Appearance — the setup journey first,
+cosmetics last. Network settings starts with the standalone per-port
+LAN/WAN binding page, then the network guide; the two are separate
+pages and never merged. Basic settings starts with Language, then
+acceleration source, self-update, password, firmware, feeds,
+diagnostics, and factory reset. Long tasks (plugin installs above
+all) stream their log into the task card's viewport inside the frame;
+the panel never suspends to the raw terminal.
 Navigation is `↑`/`↓` (or `j`/`k`), Enter to confirm, `q`/Esc to go back,
 and digit shortcuts. Long operations run as Bubble Tea commands, so the UI
 never blocks.
@@ -71,8 +79,9 @@ never blocks.
 Four skins — `jade` (default), `aurora`, `ember`, `graphite` — each with
 dark and light palettes; by default dark/light follows the terminal. Two
 icon sets: `symbols` (default) and `ascii` for terminals without the
-glyphs. The Appearance menu switches skin, dark/light, and icons live;
-`d` flips dark/light from any menu (shown in the footer hints), and the
+glyphs. The Appearance menu switches skin and icons live; dark/light
+is deliberately not a menu item — `d` flips it from any menu (shown in
+the footer hints, after `q`), and the
 choices persist in the `zerowrt` UCI config alongside the acceleration
 source. Icon detection treats xterm-family terminals (including LuCI
 ttyd) as Symbols; `NO_COLOR` disables colour only and never downgrades
@@ -81,6 +90,24 @@ At launch they can be set with flags `--skin`, `--theme`, `--icons` or the
 environment variables `SETUP_WIZARD_SKIN`, `SETUP_WIZARD_THEME`,
 `SETUP_WIZARD_ICONS`; `NO_COLOR` disables colors. Flags win over the
 environment.
+
+### Languages
+
+Every user-visible string lives in `internal/i18n/locales/<code>.json`,
+embedded with `embed.FS` — no new dependency, vendor-offline friendly,
+one file per LuCI language code. The list is LuCI's: the 42 languages
+with `luci-i18n-base` packages on OpenWrt 25.12 plus built-in English
+(`ml`/`ur` have LuCI po files but no package, so they are not offered).
+Priority: `--lang` flag, saved wizard choice, `uci luci.main.lang`
+(the UCI underscore form `zh_cn` is normalized), POSIX locale, then
+Simplified Chinese. Basic settings → Language offers "Follow LuCI
+(auto)" first, then native names with the current one checked;
+switching re-renders live and persists. Business logic returns coded
+errors (`i18n.Errf`/`Wrap`) and the presentation layer formats them, so
+no layer hard-codes UI text. Tests assert identical key sets and
+placeholder signatures across all 43 files. RTL languages (ar/fa/he)
+render in logical order without layout mirroring; terminal bidi
+shaping is the terminal's job and this limit is documented, not hidden.
 
 `--render --width <n> --height <n>` renders a single frame and exits, for
 layout checks without a terminal. Without a TTY on stdin/stdout the wizard

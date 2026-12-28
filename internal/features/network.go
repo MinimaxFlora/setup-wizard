@@ -6,6 +6,7 @@ import (
 	"fmt"
 
 	"github.com/MinimaxFlora/setup-wizard/internal/domain"
+	"github.com/MinimaxFlora/setup-wizard/internal/i18n"
 	"github.com/MinimaxFlora/setup-wizard/internal/system"
 )
 
@@ -58,15 +59,15 @@ func (s *Service) ApplyNetwork(ctx context.Context, p domain.NetworkPlan) (strin
 	}
 	bridge := system.SectionByName(netShow, "network", "device", "br-lan")
 	if bridge == "" {
-		return "", fmt.Errorf("未找到 br-lan 桥设备，无法安全绑定网口，已中止")
+		return "", i18n.Errf("port.no_bridge")
 	}
 	if system.HasBridgeVLAN(netShow) {
-		return "", fmt.Errorf("检测到 bridge-vlan 配置，网口绑定暂不支持该拓扑，已中止（请在 LuCI 中调整）")
+		return "", i18n.Errf("port.bridge_vlan")
 	}
 	lanZone := system.SectionByName(fwShow, "firewall", "zone", "lan")
 	wanZone := system.SectionByName(fwShow, "firewall", "zone", "wan")
 	if lanZone == "" || wanZone == "" {
-		return "", fmt.Errorf("未找到防火墙 lan/wan 区域，已中止")
+		return "", i18n.Errf("port.no_fw_zone")
 	}
 
 	t := &tx{svc: s, ctx: ctx}
@@ -98,10 +99,10 @@ func (s *Service) ApplyNetwork(ctx context.Context, p domain.NetworkPlan) (strin
 		s.applyBypass(t, p, lanZone)
 	}
 
-	if err := s.commitAndRestart(ctx, t, "网络配置"); err != nil {
+	if err := s.commitAndRestart(ctx, t, "label.network_config"); err != nil {
 		return "", err
 	}
-	return fmt.Sprintf("网络已立即生效。\n\nLAN 地址 %s/%d；若连接已断开，请用该地址重连。", p.LANIP, p.Prefix), nil
+	return s.T("guide.applied", p.LANIP, p.Prefix), nil
 }
 
 // applyMainRouter writes the shared DHCP/PPPoE state, clearing every
@@ -204,7 +205,7 @@ func (s *Service) applyBypass(t *tx, p domain.NetworkPlan, lanZone string) {
 func (s *Service) ToggleIPv6(ctx context.Context, enable bool) (string, error) {
 	sys := s.Sys
 	if enable && sys.WANProto(ctx) == "none" {
-		return "", fmt.Errorf("旁路由模式下不能开启 IPv6 广播，请先切回主路由模式")
+		return "", i18n.Errf("ipv6.bypass_refused")
 	}
 	t := &tx{svc: s, ctx: ctx}
 	if enable {
@@ -221,7 +222,7 @@ func (s *Service) ToggleIPv6(ctx context.Context, enable bool) (string, error) {
 	}
 	if t.err != nil {
 		sys.UCIRevert(ctx, "network", "dhcp")
-		return "", fmt.Errorf("写入 IPv6 配置失败，已撤销暂存修改: %w", t.err)
+		return "", i18n.Wrap("ipv6.write_failed", t.err)
 	}
 	if err := sys.UCICommit(ctx, "network", "dhcp"); err != nil {
 		sys.UCIRevert(ctx, "network", "dhcp")
@@ -233,9 +234,9 @@ func (s *Service) ToggleIPv6(ctx context.Context, enable bool) (string, error) {
 		}
 	}
 	if enable {
-		return "IPv6 已开启", nil
+		return s.T("ipv6.enabled"), nil
 	}
-	return "IPv6 已关闭", nil
+	return s.T("ipv6.disabled"), nil
 }
 
 // ApplyPortBinding rebinds which physical port is WAN (the rest join the
@@ -247,7 +248,7 @@ func (s *Service) ApplyPortBinding(ctx context.Context, wanPort string) (string,
 	sys := s.Sys
 	ports := sys.Ports()
 	if len(ports) == 0 {
-		return "", fmt.Errorf("未检测到物理网口")
+		return "", i18n.Errf("domain.no_ports")
 	}
 	if wanPort != "none" {
 		found := false
@@ -257,10 +258,10 @@ func (s *Service) ApplyPortBinding(ctx context.Context, wanPort string) (string,
 			}
 		}
 		if !found {
-			return "", fmt.Errorf("网口 %s 不存在（现有网口: %v）", wanPort, ports)
+			return "", i18n.Errf("port.not_exist", wanPort, fmt.Sprint(ports))
 		}
 		if len(ports) < 2 {
-			return "", fmt.Errorf("只有一个网口 %s，必须保留为 LAN（单网口请用旁路由模式）", ports[0])
+			return "", i18n.Errf("port.single_must_lan", ports[0])
 		}
 	}
 	netShow, err := sys.UCIShow(ctx, "network")
@@ -269,10 +270,10 @@ func (s *Service) ApplyPortBinding(ctx context.Context, wanPort string) (string,
 	}
 	bridge := system.SectionByName(netShow, "network", "device", "br-lan")
 	if bridge == "" {
-		return "", fmt.Errorf("未找到 br-lan 桥设备，无法安全绑定网口，已中止")
+		return "", i18n.Errf("port.no_bridge")
 	}
 	if system.HasBridgeVLAN(netShow) {
-		return "", fmt.Errorf("检测到 bridge-vlan 配置，网口绑定暂不支持该拓扑，已中止（请在 LuCI 中调整）")
+		return "", i18n.Errf("port.bridge_vlan")
 	}
 
 	t := &tx{svc: s, ctx: ctx}
@@ -298,11 +299,11 @@ func (s *Service) ApplyPortBinding(ctx context.Context, wanPort string) (string,
 			t.set("network.wan6.device", "@wan")
 		}
 	}
-	if err := s.commitAndRestart(ctx, t, "网口绑定"); err != nil {
+	if err := s.commitAndRestart(ctx, t, "label.port_binding"); err != nil {
 		return "", err
 	}
 	if wanPort == "none" {
-		return "网口绑定已立即生效：全部网口为 LAN，无 WAN。", nil
+		return s.T("port.applied_all_lan"), nil
 	}
-	return fmt.Sprintf("网口绑定已立即生效：%s 为 WAN，其余为 LAN。", wanPort), nil
+	return s.T("port.applied_wan", wanPort), nil
 }

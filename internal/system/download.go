@@ -5,12 +5,14 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
-	"fmt"
 	"io"
 	"net/http"
 	"os"
+	"strconv"
 	"strings"
 	"time"
+
+	"github.com/MinimaxFlora/setup-wizard/internal/i18n"
 )
 
 var httpClient = &http.Client{Timeout: 10 * time.Minute}
@@ -19,34 +21,94 @@ var httpClient = &http.Client{Timeout: 10 * time.Minute}
 // is written to a sibling temp name and renamed, so a failed download
 // never leaves a truncated file at the destination.
 func Download(ctx context.Context, url, out string) error {
+	return DownloadProgress(ctx, url, out, nil)
+}
+
+// DownloadProgress is Download with a progress callback receiving
+// human-readable byte counts, for the in-frame install log. Transient
+// failures (common on acceleration mirrors) are retried with HTTP
+// Range resume, so a dropped connection does not restart a large
+// plugin download from zero.
+func DownloadProgress(ctx context.Context, url, out string, progress func(done, total int64)) error {
+	tmp := out + ".part"
+	var lastErr error
+	for attempt := 0; attempt < 4; attempt++ {
+		if attempt > 0 {
+			select {
+			case <-ctx.Done():
+				os.Remove(tmp)
+				return ctx.Err()
+			case <-time.After(time.Duration(attempt) * 2 * time.Second):
+			}
+		}
+		done, err := downloadOnce(ctx, url, tmp, progress)
+		if err == nil {
+			return os.Rename(tmp, out)
+		}
+		lastErr = err
+		if ctx.Err() != nil {
+			os.Remove(tmp)
+			return ctx.Err()
+		}
+		if done == 0 {
+			os.Remove(tmp) // nothing usable to resume from
+		}
+	}
+	os.Remove(tmp)
+	return lastErr
+}
+
+// downloadOnce performs one attempt, resuming from the bytes already
+// in tmp when the server honours Range. It returns the total bytes
+// now in tmp.
+func downloadOnce(ctx context.Context, url, tmp string, progress func(done, total int64)) (int64, error) {
+	var offset int64
+	if st, err := os.Stat(tmp); err == nil {
+		offset = st.Size()
+	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
 	if err != nil {
-		return err
+		return offset, err
 	}
 	req.Header.Set("User-Agent", "setup-wizard/"+Version)
+	if offset > 0 {
+		req.Header.Set("Range", "bytes="+strconv.FormatInt(offset, 10)+"-")
+	}
 	resp, err := httpClient.Do(req)
 	if err != nil {
-		return err
+		return offset, err
 	}
 	defer resp.Body.Close()
-	if resp.StatusCode != http.StatusOK {
-		return fmt.Errorf("下载失败: %s (%s)", url, resp.Status)
+	appendMode := offset > 0 && resp.StatusCode == http.StatusPartialContent
+	if resp.StatusCode != http.StatusOK && !appendMode {
+		return offset, i18n.Errf("download.failed", url, resp.Status)
 	}
-	tmp := out + ".part"
-	f, err := os.OpenFile(tmp, os.O_CREATE|os.O_TRUNC|os.O_WRONLY, 0o600)
+	if !appendMode {
+		offset = 0
+	}
+	flag := os.O_CREATE | os.O_WRONLY
+	if appendMode {
+		flag |= os.O_APPEND
+	} else {
+		flag |= os.O_TRUNC
+	}
+	f, err := os.OpenFile(tmp, flag, 0o600)
 	if err != nil {
-		return err
+		return offset, err
 	}
-	if _, err := io.Copy(f, resp.Body); err != nil {
-		f.Close()
-		os.Remove(tmp)
-		return err
+	total := resp.ContentLength
+	if total > 0 {
+		total += offset
 	}
-	if err := f.Close(); err != nil {
-		os.Remove(tmp)
-		return err
+	var body io.Reader = resp.Body
+	if progress != nil {
+		body = &progressReader{r: resp.Body, done: offset, total: total, last: offset, fn: progress}
 	}
-	return os.Rename(tmp, out)
+	written, err := io.Copy(f, body)
+	if cerr := f.Close(); err == nil {
+		err = cerr
+	}
+	return offset + written, err
 }
 
 // SHA256File returns the hex digest of a file.
@@ -71,14 +133,33 @@ func VerifySHA256(file, sumFile string) error {
 	}
 	fields := strings.Fields(string(b))
 	if len(fields) == 0 {
-		return fmt.Errorf("校验文件为空")
+		return i18n.Errf("download.empty_checksum")
 	}
 	got, err := SHA256File(file)
 	if err != nil {
 		return err
 	}
 	if !strings.EqualFold(got, fields[0]) {
-		return fmt.Errorf("sha256 校验失败，已拒绝使用该文件")
+		return i18n.Errf("download.checksum_mismatch")
 	}
 	return nil
+}
+
+// progressReader reports cumulative bytes at most every 256 KiB.
+type progressReader struct {
+	r     io.Reader
+	done  int64
+	total int64
+	last  int64
+	fn    func(done, total int64)
+}
+
+func (p *progressReader) Read(b []byte) (int, error) {
+	n, err := p.r.Read(b)
+	p.done += int64(n)
+	if p.done-p.last >= 256<<10 || err == io.EOF {
+		p.last = p.done
+		p.fn(p.done, p.total)
+	}
+	return n, err
 }

@@ -4,13 +4,13 @@ package tui
 
 import (
 	"context"
-	"os/exec"
 	"strings"
 	"time"
 
 	"charm.land/bubbles/v2/spinner"
 	tea "charm.land/bubbletea/v2"
 
+	"github.com/MinimaxFlora/setup-wizard/internal/theme"
 	"github.com/MinimaxFlora/setup-wizard/internal/ui"
 )
 
@@ -24,6 +24,9 @@ type taskModel struct {
 	done   bool
 	start  time.Time
 	after  func(a *App, out string, err error) tea.Cmd
+	lines  []string // streamed log lines, rendered inside the frame
+	scroll int      // lines scrolled up from the bottom; 0 follows
+	logCh  chan string
 }
 
 type taskDoneMsg struct {
@@ -31,11 +34,7 @@ type taskDoneMsg struct {
 	err error
 }
 
-type execDoneMsg struct {
-	title   string
-	cleanup func()
-	err     error
-}
+type taskLogMsg string
 
 // reportModel shows a finished task's output.
 type reportModel struct {
@@ -56,11 +55,38 @@ func (a *App) startTask(title string, run func(ctx context.Context) (string, err
 	})
 }
 
+// startStreamTask runs a long operation whose log lines stream into
+// the task card's viewport as they arrive (plugin installs). The
+// operation never leaves the TUI frame; Esc cancels its context,
+// which kills any child process it started.
+func (a *App) startStreamTask(title string,
+	run func(ctx context.Context, log func(string)) (string, error),
+	after func(a *App, out string, err error) tea.Cmd) tea.Cmd {
+	ctx, cancel := context.WithCancel(context.Background())
+	sp := spinner.New(spinner.WithSpinner(spinner.MiniDot))
+	logCh := make(chan string, 256)
+	a.task = &taskModel{title: title, spin: sp, cancel: cancel, start: time.Now(), after: after, logCh: logCh}
+	log := func(line string) {
+		select {
+		case logCh <- line:
+		default: // never block the worker on a full UI buffer
+		}
+	}
+	return tea.Batch(sp.Tick, listenLog(logCh), func() tea.Msg {
+		out, err := run(ctx, log)
+		return taskDoneMsg{out: out, err: err}
+	})
+}
+
+func listenLog(ch chan string) tea.Cmd {
+	return func() tea.Msg { return taskLogMsg(<-ch) }
+}
+
 // reportTask is the default after-handler: show output or error.
 func reportTask(title string) func(a *App, out string, err error) tea.Cmd {
 	return func(a *App, out string, err error) tea.Cmd {
 		if err != nil {
-			a.report = &reportModel{title: title, body: err.Error(), isErr: true}
+			a.report = &reportModel{title: title, body: a.tr.Format(err), isErr: true}
 		} else {
 			a.report = &reportModel{title: title, body: out}
 		}
@@ -75,6 +101,7 @@ func (a *App) finishTask(msg taskDoneMsg) (tea.Model, tea.Cmd) {
 		return a, nil
 	}
 	t.done = true
+	a.lastLog = t.lines
 	var cmd tea.Cmd
 	if t.after != nil {
 		cmd = t.after(a, msg.out, msg.err)
@@ -82,36 +109,33 @@ func (a *App) finishTask(msg taskDoneMsg) (tea.Model, tea.Cmd) {
 	return a, tea.Batch(cmd, a.collectStatus())
 }
 
-// execInstaller suspends the panel and runs a verified .run installer
-// attached to the real terminal, then resumes.
-func (a *App) execInstaller(title, path string, cleanup func()) tea.Cmd {
-	cmd := exec.Command(path)
-	return tea.ExecProcess(cmd, func(err error) tea.Msg {
-		return execDoneMsg{title: title, cleanup: cleanup, err: err}
-	})
-}
-
-func (a *App) finishExec(msg execDoneMsg) (tea.Model, tea.Cmd) {
-	if msg.cleanup != nil {
-		msg.cleanup()
-	}
-	if msg.err != nil {
-		a.report = &reportModel{title: msg.title, body: "安装程序退出异常: " + msg.err.Error(), isErr: true}
-	} else {
-		a.report = &reportModel{title: msg.title, body: msg.title + " 安装完成"}
-	}
-	return a, a.collectStatus()
-}
-
 func (a *App) taskCard(w int) []string {
 	st := a.style()
 	t := a.task
+	inner := ui.InnerWidth(st, w)
 	elapsed := time.Since(t.start).Round(time.Second)
 	body := []string{
 		t.spin.View() + " " + st.Value(t.title+"…"),
-		st.Dim("已用时 " + elapsed.String() + "，Esc 取消"),
+		st.Dim(a.t("task.elapsed", elapsed.String())),
 	}
-	return ui.Card(st, "正在执行", "", body, w)
+	if len(t.lines) > 0 {
+		maxRows := a.height - 12
+		if maxRows < 3 {
+			maxRows = 3
+		}
+		end := len(t.lines) - t.scroll
+		if end < 0 {
+			end = 0
+		}
+		start := end - maxRows
+		if start < 0 {
+			start = 0
+		}
+		for _, line := range t.lines[start:end] {
+			body = append(body, st.Dim(theme.Truncate(line, inner)))
+		}
+	}
+	return ui.Card(st, a.t("task.running"), "", body, w)
 }
 
 func (a *App) reportCard(w int) []string {

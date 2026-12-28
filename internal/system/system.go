@@ -6,6 +6,8 @@ package system
 
 import (
 	"context"
+
+	"github.com/MinimaxFlora/setup-wizard/internal/i18n"
 	"os"
 	"path/filepath"
 )
@@ -26,6 +28,17 @@ type System struct {
 	APK  string
 	OTA  string
 	Exec ExecFunc
+	// Tr is the active translation bundle, set once the language is
+	// detected; nil means messages fall back to their keys.
+	Tr *i18n.Bundle
+}
+
+// T translates a message key in the active language.
+func (s *System) T(key string, args ...any) string {
+	if s.Tr == nil {
+		return i18n.New(i18n.Default).T(key, args...)
+	}
+	return s.Tr.T(key, args...)
 }
 
 func New() *System {

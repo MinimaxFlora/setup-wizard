@@ -102,7 +102,11 @@ func (a *App) handleFormKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 			f.err = err.Error()
 			return a, nil
 		}
-		a.form = nil
+		// A submit may chain into the next form (guide params ->
+		// summary confirm); only close when it did not replace us.
+		if a.form == f {
+			a.form = nil
+		}
 		return a, cmd
 	case "backspace":
 		if r := []rune(fld.value); len(r) > 0 {
@@ -137,11 +141,11 @@ func (a *App) formCard(w int) []string {
 		var shown string
 		switch {
 		case fld.confirm:
-			yes, no := "[ ] 确认", "[ ] 取消"
+			yes, no := "[ ] "+a.t("form.yes"), "[ ] "+a.t("form.no")
 			if fld.yes {
-				yes = "[x] 确认"
+				yes = "[x] " + a.t("form.yes")
 			} else {
-				no = "[x] 取消"
+				no = "[x] " + a.t("form.no")
 			}
 			shown = yes + "  " + no
 		case len(fld.options) > 0:

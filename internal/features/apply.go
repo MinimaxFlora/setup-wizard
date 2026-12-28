@@ -3,8 +3,9 @@ package features
 
 import (
 	"context"
-	"fmt"
 	"strings"
+
+	"github.com/MinimaxFlora/setup-wizard/internal/i18n"
 )
 
 // configFiles are the three UCI packages every network change touches.
@@ -17,11 +18,11 @@ var configFiles = []string{"network", "dhcp", "firewall"}
 func (s *Service) commitAndRestart(ctx context.Context, t *tx, label string) error {
 	if t.err != nil {
 		s.Sys.UCIRevert(ctx, configFiles...)
-		return fmt.Errorf("写入%s失败，已撤销暂存修改: %w", label, t.err)
+		return i18n.Wrap("apply.write_failed", t.err, s.T(label))
 	}
 	if err := s.Sys.UCICommit(ctx, configFiles...); err != nil {
 		s.Sys.UCIRevert(ctx, configFiles...)
-		return fmt.Errorf("提交%s失败: %w", label, err)
+		return i18n.Wrap("apply.commit_failed", err, s.T(label))
 	}
 	return s.restartServices(ctx)
 }
@@ -34,7 +35,7 @@ func (s *Service) restartServices(ctx context.Context) error {
 		}
 	}
 	if len(errs) > 0 {
-		return fmt.Errorf("服务重启失败: %s", strings.Join(errs, "; "))
+		return i18n.Errf("apply.restart_failed", strings.Join(errs, "; "))
 	}
 	return nil
 }

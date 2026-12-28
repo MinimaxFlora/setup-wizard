@@ -25,6 +25,29 @@ the invariants users rely on. [AGENTS.md](../AGENTS.md) is the short form;
   every skin, dark and light.
 - **Errors speak human language.** Tell the user what is wrong and how to
   fix it; never surface a raw backend error as the whole message.
+- **Menu layout follows the setup journey.** Root: network settings,
+  plugin market, basic settings, appearance. Network: port binding
+  first (which cable is which), then the network guide (how the WAN
+  side connects) — the two are separate pages with separate jobs and
+  must never be merged into one wizard. Basic settings: language first
+  (mirroring LuCI's System menu, so a user who cannot read the current
+  language can fix that before anything else), then acceleration
+  source, self-update, password, firmware, feeds, diagnostics, factory
+  reset last. Appearance holds skins and icons only; dark/light lives
+  solely on the footer `d` key. No function appears in two places.
+- **Port binding is per-port and explicit (iKuai-style).** Every
+  physical port is a row: name, link state (and speed when readable),
+  current [LAN]/[WAN] role. ←/→/Enter/Space toggles that port in a
+  staged assignment; promoting a port to WAN visibly demotes the old
+  WAN to LAN; changed rows are marked `*`; Save/Cancel are explicit.
+  Save validates at least one LAN, at most one WAN (all-LAN allowed
+  for side-router wiring), single port LAN-only, then shows a change
+  summary with the reconnect address before applying immediately.
+- **Long tasks stay inside the frame.** Downloads, checksum checks and
+  installer output stream line by line into the task card's log
+  viewport; Esc cancels and kills the child process. The panel never
+  suspends to the raw terminal (`tea.ExecProcess` is forbidden), and
+  the conclusion plus log stay on screen until the user returns.
 
 ## Logic standards
 
@@ -46,12 +69,30 @@ the invariants users rely on. [AGENTS.md](../AGENTS.md) is the short form;
   "restore last configuration" — the previous state may itself be broken.
 - **Configuration only through `uci`**, never by editing `/etc/config/*`
   directly.
+- **Language follows LuCI.** The language list is LuCI's: the 42
+  languages with `luci-i18n-base` packages on OpenWrt 25.12 plus
+  built-in English. Priority: `--lang` flag, the user's saved wizard
+  choice, `uci luci.main.lang` (`zh_cn` underscore form normalized),
+  POSIX locale, then Simplified Chinese. The picker lives first in
+  basic settings, offers "Follow LuCI (auto)" first, then native
+  names with the current one checked; switching re-renders live and
+  persists to the `zerowrt` UCI config. RTL languages (ar/fa/he)
+  render in logical order without layout mirroring — terminals own
+  bidi shaping; this limitation is stated, not hidden.
 - **Verified downloads.** Anything downloaded and executed/installed is
   SHA-256-verified first, whichever acceleration source served it. A
   mirror is a transport, never a trust decision.
 
 ## Code standards
 
+- **i18n is structural, not cosmetic.** All user-visible strings live
+  in `internal/i18n/locales/<code>.json` embedded with `embed.FS`
+  (zero new dependencies, vendor-offline friendly); code contains no
+  hard-coded UI text. Tests assert every language file has the
+  identical key set and placeholder signature as English and no empty
+  values. en/zh-cn are hand-written; zh-tw/ja/ko are
+  machine-translated then reviewed; the rest are machine-translated
+  complete — coverage is reported honestly, never padded.
 - **Layering:** `internal/domain` pure validation (no I/O),
   `internal/system` host facade (uci/exec/download/ports),
   `internal/features` business logic, `internal/tui` screens. The UI never
@@ -75,13 +116,14 @@ the invariants users rely on. [AGENTS.md](../AGENTS.md) is the short form;
 
 ## Maintenance standards
 
-- **One release: v1.0.0.** Fixes are published by re-releasing the same
-  v1.0.0 tag with overwritten assets (`gh release upload --clobber` path in
-  the release workflow), never by stacking version tags. Record changes in
+- **One release: v1.0.0** (maintainer decision). Fixes and features
+  are published by overwriting the v1.0.0 release assets
+  (`gh release upload --clobber` path in the release workflow), never
+  by stacking version tags. Record the full feature set in
   [CHANGELOG.md](../CHANGELOG.md) under v1.0.0.
 - **Pushing and releasing are separate gates.** Code on `main` is not a
   release; the maintainer explicitly decides each push/tag/release step.
-  Self-update only ever follows the v1.0.0 release, and treats any
+  Self-update follows the latest GitHub release and treats any
   different tag as the update to take.
 - **Makefile and workflows are part of the product.** The OpenWrt
   `Makefile`, `.github/workflows/qc.yml` and `.github/workflows/release.yml`

@@ -7,6 +7,7 @@ import (
 	"regexp"
 
 	"github.com/MinimaxFlora/setup-wizard/internal/domain"
+	"github.com/MinimaxFlora/setup-wizard/internal/i18n"
 	"github.com/MinimaxFlora/setup-wizard/internal/system"
 )
 
@@ -63,7 +64,7 @@ func (s *Service) RestoreDefaultNetwork(ctx context.Context) (string, error) {
 	sys := s.Sys
 	ports := sys.Ports()
 	if len(ports) == 0 {
-		return "", fmt.Errorf("未检测到物理网口")
+		return "", i18n.Errf("domain.no_ports")
 	}
 	wan := DefaultWANPort(ports)
 	netShow, err := sys.UCIShow(ctx, "network")
@@ -76,15 +77,15 @@ func (s *Service) RestoreDefaultNetwork(ctx context.Context) (string, error) {
 	}
 	bridge := system.SectionByName(netShow, "network", "device", "br-lan")
 	if bridge == "" {
-		return "", fmt.Errorf("未找到 br-lan 桥设备，已中止")
+		return "", i18n.Errf("restore.no_bridge")
 	}
 	if system.HasBridgeVLAN(netShow) {
-		return "", fmt.Errorf("检测到 bridge-vlan 配置，恢复默认暂不支持该拓扑，已中止（请在 LuCI 中调整）")
+		return "", i18n.Errf("restore.bridge_vlan")
 	}
 	lanZone := system.SectionByName(fwShow, "firewall", "zone", "lan")
 	wanZone := system.SectionByName(fwShow, "firewall", "zone", "wan")
 	if lanZone == "" || wanZone == "" {
-		return "", fmt.Errorf("未找到防火墙 lan/wan 区域，已中止")
+		return "", i18n.Errf("restore.no_fw_zone")
 	}
 	defaults := ""
 	if m := defaultsSectionRe.FindStringSubmatch(fwShow); m != nil {
@@ -95,34 +96,34 @@ func (s *Service) RestoreDefaultNetwork(ctx context.Context) (string, error) {
 	if defaults == "" {
 		id, err := sys.UCIAdd(ctx, "firewall", "defaults")
 		if err == nil && id == "" {
-			err = fmt.Errorf("uci add 未返回 section id")
+			err = i18n.Errf("restore.add_no_id")
 		}
 		if err != nil {
 			sys.UCIRevert(ctx, configFiles...)
-			return "", fmt.Errorf("创建防火墙 defaults 失败: %w", err)
+			return "", i18n.Wrap("restore.defaults_failed", err)
 		}
 		defaults = id
 	}
 	if !system.ForwardingExists(fwShow) {
 		id, err := sys.UCIAdd(ctx, "firewall", "forwarding")
 		if err == nil && id == "" {
-			err = fmt.Errorf("uci add 未返回 section id")
+			err = i18n.Errf("restore.add_no_id")
 		}
 		if err != nil {
 			sys.UCIRevert(ctx, configFiles...)
-			return "", fmt.Errorf("创建 lan->wan 转发失败: %w", err)
+			return "", i18n.Wrap("restore.forwarding_failed", err)
 		}
 		t.set("firewall."+id+".src", "lan")
 		t.set("firewall."+id+".dest", "wan")
 	}
 	s.writeOfficialDefault(t, bridge, lanZone, wanZone, defaults, ports, wan)
-	if err := s.commitAndRestart(ctx, t, "默认网络配置"); err != nil {
+	if err := s.commitAndRestart(ctx, t, "label.default_network"); err != nil {
 		return "", err
 	}
 	if wan == "" {
-		return "默认网络配置已立即生效：LAN 10.0.0.1/24，单网口为 LAN。\n请用 10.0.0.1 重连。", nil
+		return s.T("restore.applied_single"), nil
 	}
-	return fmt.Sprintf("默认网络配置已立即生效：LAN 10.0.0.1/24，%s 为 WAN 口（DHCP），其余为 LAN。\n请用 10.0.0.1 重连。", wan), nil
+	return s.T("restore.applied_wan", wan), nil
 }
 
 // writeOfficialDefault stages the complete official-default write set.

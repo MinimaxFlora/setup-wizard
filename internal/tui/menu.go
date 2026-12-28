@@ -16,18 +16,21 @@ type item struct {
 
 // menu is one level of the navigation stack.
 type menu struct {
-	title string
-	items []item
-	index int
+	title   string
+	items   []item
+	index   int
+	binding bool // port-binding page: left/right/space toggle roles
 }
 
+// rootMenu order follows the setup journey: network first (the reason
+// the wizard exists), then the plugin market users visit next, then
+// system basics, and appearance last as pure cosmetics. Acceleration
+// source and self-update live in basic settings, not duplicated here.
 func (a *App) rootMenu() *menu {
-	return &menu{title: "主菜单", items: []item{
-		{icon: "System", label: "基本设置", desc: "密码 / 出厂 / 固件 / 插件源", submenu: (*App).basicMenu},
-		{icon: "Globe", label: "网络设置", desc: "模式 / 网口绑定 / IPv6 / 测速", submenu: (*App).networkMenu},
-		{icon: "Tool", label: "插件市场", desc: "AdGuardHome / OpenClash / Nikki / PassWall", submenu: (*App).pluginMenu},
-		{icon: "Download", label: "加速源选择", desc: "GitHub 下载加速（国内推荐）", submenu: (*App).mirrorMenu},
-		{icon: "Refresh", label: "脚本更新", desc: "更新设置向导本身", action: (*App).selfUpdateAction},
-		{icon: "Service", label: "外观", desc: "皮肤 / 明暗 / 图标", submenu: (*App).appearanceMenu},
+	return &menu{title: a.t("menu.root"), items: []item{
+		{icon: "Globe", label: a.t("menu.network"), desc: a.t("root.network.desc"), submenu: (*App).networkMenu},
+		{icon: "Tool", label: a.t("menu.plugins"), desc: "AdGuardHome / OpenClash / Nikki / PassWall", submenu: (*App).pluginMenu},
+		{icon: "System", label: a.t("menu.basic"), desc: a.t("root.basic.desc"), submenu: (*App).basicMenu},
+		{icon: "Service", label: a.t("menu.appearance"), desc: a.t("root.appearance.desc"), submenu: (*App).appearanceMenu},
 	}}
 }

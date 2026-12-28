@@ -3,10 +3,11 @@ package features
 
 import (
 	"context"
-	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
+
+	"github.com/MinimaxFlora/setup-wizard/internal/i18n"
 )
 
 // RestoreFeeds rebuilds the ZeroWrt apk feeds idempotently: upstream
@@ -30,7 +31,7 @@ func (s *Service) RestoreFeeds(ctx context.Context) (string, error) {
 		}
 	}
 	if kernel == "" {
-		return "", fmt.Errorf("无法读取内核版本（/etc/apk/world）")
+		return "", i18n.Errf("feeds.no_kernel")
 	}
 	distfeeds := sys.Path("/etc/apk/repositories.d/distfeeds.list")
 	var kept []string
@@ -59,7 +60,7 @@ func (s *Service) RestoreFeeds(ctx context.Context) (string, error) {
 	}
 	out, err := sys.Run(ctx, sys.APK, "update")
 	if err != nil {
-		return content, fmt.Errorf("插件源已写入，但 apk update 失败: %w", err)
+		return content, i18n.Wrap("feeds.update_failed", err)
 	}
-	return "插件源已恢复\n\n" + content + out, nil
+	return s.T("feeds.restored") + content + out, nil
 }

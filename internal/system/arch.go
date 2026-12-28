@@ -3,10 +3,11 @@ package system
 
 import (
 	"context"
-	"fmt"
 	"os"
 	"runtime"
 	"strings"
+
+	"github.com/MinimaxFlora/setup-wizard/internal/i18n"
 )
 
 // ArchRaw returns the apk architecture, e.g. x86_64 or aarch64_cortex-a53.
@@ -38,7 +39,7 @@ func ArchTag(raw string) (string, error) {
 		// Rockchip targets report aarch64_*, so they land here unchanged.
 		return "arm64", nil
 	default:
-		return "", fmt.Errorf("不支持的架构: %s（仅支持 x86_64 与 aarch64）", raw)
+		return "", i18n.Errf("arch.unsupported", raw)
 	}
 }
 

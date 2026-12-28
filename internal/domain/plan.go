@@ -4,6 +4,8 @@ package domain
 
 import (
 	"fmt"
+
+	"github.com/MinimaxFlora/setup-wizard/internal/i18n"
 	"net"
 	"strings"
 )
@@ -17,15 +19,16 @@ const (
 	ModeBypass Mode = "bypass"
 )
 
-// Label returns the Chinese menu label for the mode.
-func (m Mode) Label() string {
+// LabelKey returns the i18n key for the mode's menu label; the domain
+// stays language-free and the presentation layer translates.
+func (m Mode) LabelKey() string {
 	switch m {
 	case ModeDHCP:
-		return "主路由 · DHCP 自动获取"
+		return "guide.mode_dhcp"
 	case ModePPPoE:
-		return "主路由 · PPPoE 宽带拨号"
+		return "guide.mode_pppoe"
 	case ModeBypass:
-		return "旁路由模式"
+		return "guide.mode_bypass"
 	default:
 		return string(m)
 	}
@@ -55,11 +58,11 @@ func ValidIPv4(s string) bool {
 func MaskToPrefix(mask string) (int, error) {
 	ip := net.ParseIP(mask)
 	if ip == nil || ip.To4() == nil {
-		return 0, fmt.Errorf("子网掩码格式错误: %s", mask)
+		return 0, i18n.Errf("domain.mask_format", mask)
 	}
 	ones, bits := net.IPMask(ip.To4()).Size()
 	if bits == 0 {
-		return 0, fmt.Errorf("不支持的掩码: %s", mask)
+		return 0, i18n.Errf("domain.mask_unsupported", mask)
 	}
 	return ones, nil
 }
@@ -102,20 +105,20 @@ func (p NetworkPlan) Validate() error {
 	switch p.Mode {
 	case ModeDHCP, ModePPPoE, ModeBypass:
 	default:
-		return fmt.Errorf("未知网络模式: %q", string(p.Mode))
+		return i18n.Errf("domain.unknown_mode", string(p.Mode))
 	}
 	if !ValidIPv4(p.LANIP) {
-		return fmt.Errorf("LAN IP 格式错误: %s", p.LANIP)
+		return i18n.Errf("domain.lan_ip_format", p.LANIP)
 	}
 	if p.Prefix < 8 || p.Prefix > 30 {
-		return fmt.Errorf("LAN 前缀长度不合理: /%d（应为 /8–/30）", p.Prefix)
+		return i18n.Errf("domain.lan_prefix", p.Prefix)
 	}
 	if isNetworkOrBroadcast(p.LANIP, p.Prefix) {
-		return fmt.Errorf("LAN IP 不能是网段地址或广播地址: %s/%d", p.LANIP, p.Prefix)
+		return i18n.Errf("domain.lan_network_broadcast", p.LANIP, p.Prefix)
 	}
 	for _, dns := range p.DNS {
 		if !ValidIPv4(dns) {
-			return fmt.Errorf("DNS 格式错误: %s", dns)
+			return i18n.Errf("domain.dns_format", dns)
 		}
 	}
 	switch p.Mode {
@@ -123,40 +126,40 @@ func (p NetworkPlan) Validate() error {
 		// The WAN address, gateway and DNS all come from the upstream DHCP
 		// server; a LAN gateway here would fight the default route.
 		if p.Gateway != "" {
-			return fmt.Errorf("DHCP 主路由模式不需要填写网关")
+			return i18n.Errf("domain.dhcp_no_gateway")
 		}
 		if p.WANPort == "" || p.WANPort == "none" {
-			return fmt.Errorf("DHCP 主路由模式需要绑定 WAN 口")
+			return i18n.Errf("domain.dhcp_needs_wan")
 		}
 	case ModePPPoE:
 		if p.Gateway != "" {
-			return fmt.Errorf("PPPoE 主路由模式不需要填写网关")
+			return i18n.Errf("domain.pppoe_no_gateway")
 		}
 		if p.WANPort == "" || p.WANPort == "none" {
-			return fmt.Errorf("PPPoE 主路由模式需要绑定 WAN 口")
+			return i18n.Errf("domain.pppoe_needs_wan")
 		}
 		if strings.TrimSpace(p.PPPoE) == "" || p.Secret == "" {
-			return fmt.Errorf("宽带账号密码不能为空")
+			return i18n.Errf("domain.pppoe_empty")
 		}
 		if strings.ContainsAny(p.PPPoE+p.Secret, "\r\n") {
-			return fmt.Errorf("宽带账号密码不能包含换行")
+			return i18n.Errf("domain.pppoe_newline")
 		}
 	case ModeBypass:
 		if p.WANPort != "" && p.WANPort != "none" {
-			return fmt.Errorf("旁路由模式不绑定 WAN 口")
+			return i18n.Errf("domain.bypass_no_wan")
 		}
 		if !ValidIPv4(p.Gateway) {
-			return fmt.Errorf("旁路由需要主路由 IP 作为网关")
+			return i18n.Errf("domain.bypass_needs_gateway")
 		}
 		if p.Gateway == p.LANIP {
-			return fmt.Errorf("旁路由 LAN IP 不能与主路由 IP 相同")
+			return i18n.Errf("domain.bypass_same_ip")
 		}
 		n := subnetOf(p.LANIP, p.Prefix)
 		if n == nil || !n.Contains(net.ParseIP(p.Gateway)) {
-			return fmt.Errorf("主路由 IP %s 不在 LAN 网段 %s/%d 内", p.Gateway, p.LANIP, p.Prefix)
+			return i18n.Errf("domain.gateway_outside", p.Gateway, p.LANIP, p.Prefix)
 		}
 		if isNetworkOrBroadcast(p.Gateway, p.Prefix) {
-			return fmt.Errorf("主路由 IP 不能是网段地址或广播地址: %s", p.Gateway)
+			return i18n.Errf("domain.gateway_network_broadcast", p.Gateway)
 		}
 	}
 	return nil
@@ -165,7 +168,7 @@ func (p NetworkPlan) Validate() error {
 // ValidatePorts checks the plan against the physical ports present.
 func (p NetworkPlan) ValidatePorts(ports []string) error {
 	if len(ports) == 0 {
-		return fmt.Errorf("未检测到物理网口")
+		return i18n.Errf("domain.no_ports")
 	}
 	if p.Mode == ModeBypass {
 		return nil
@@ -177,10 +180,10 @@ func (p NetworkPlan) ValidatePorts(ports []string) error {
 		}
 	}
 	if !found {
-		return fmt.Errorf("WAN 口 %s 不存在（现有网口: %s）", p.WANPort, strings.Join(ports, ", "))
+		return i18n.Errf("domain.wan_not_exist", p.WANPort, strings.Join(ports, ", "))
 	}
 	if len(ports) < 2 {
-		return fmt.Errorf("至少保留一个 LAN 网口，当前只有一个网口 %s", ports[0])
+		return i18n.Errf("domain.keep_one_lan", ports[0])
 	}
 	return nil
 }

@@ -6,9 +6,10 @@ Instructions for AI agents working in this repository.
 
 `setup-wizard` is the ZeroWrt terminal setup wizard: a Go program
 (`cmd/zerowrt`, installed as `/usr/bin/zerowrt` plus a `ZeroWrt` symlink)
-packaged by an OpenWrt `Makefile`. It offers basic settings, network
-configuration, a plugin market, an acceleration-source picker, self-update,
-and appearance settings, all through `uci`. The UI components and styling
+packaged by an OpenWrt `Makefile`. The root menu is network settings,
+plugin market, basic settings (language first, then acceleration source,
+self-update, password, firmware, feeds, diagnostics, factory reset), and
+appearance; configuration changes go through `uci`. The UI components and styling
 are adapted from EasySB, the same author's project (attribution headers in
 the adapted files; both projects are the maintainer MinimaxFlora's own and
 the licensing decision is settled: MIT here, EasySB components authorized
@@ -19,6 +20,10 @@ by the author). Read [docs/design.md](docs/design.md) and
 
 - `cmd/zerowrt` — Cobra entry point, appearance/render flags, subcommands
 .
+- `internal/i18n` — every user-visible string in embedded per-language
+  JSON (`locales/<luci-code>.json`, 43 LuCI languages); no hard-coded UI
+  text anywhere else. Business logic returns coded errors
+  (`i18n.Errf`/`Wrap`), the presentation layer formats them.
 - `internal/domain` — pure validation (network plan, ports, netmask,
   version compare), no I/O; `internal/mirror` — acceleration-source
   allowlist and download URL wrapping; `internal/system` —
@@ -76,10 +81,20 @@ by the author). Read [docs/design.md](docs/design.md) and
 - Never record or commit secrets (passwords, tokens, subscription URLs),
   including in tests, docs, and commit messages; secrets must not appear
   in error messages either.
-- Single-release policy: the only version is 1.0.0 and the only release tag
-  is v1.0.0. Fixes are published by re-releasing that same tag with
-  overwritten assets; never bump the version or stack new tags. Record
-  changes in CHANGELOG.md under v1.0.0.
+- Single-release policy (maintainer decision): the version stays 1.0.0;
+  fixes and features are published by overwriting the v1.0.0 release
+  assets, not by stacking new version tags. Code `Version`, `Makefile`
+  `PKG_VERSION`, README/docs/CHANGELOG must all say 1.0.0; record the
+  full feature set in CHANGELOG.md under v1.0.0.
+- Menu layout is deliberate and must not drift: root = network, plugins,
+  basic, appearance; network starts with the standalone per-port
+  LAN/WAN binding page, then the network guide (never mixed together);
+  basic settings starts with language (follow-LuCI first, then native
+  names); dark/light lives only on the footer `d` key, never as a
+  duplicate menu item; no entry appears in two places.
+- Long tasks never leave the TUI frame: plugin installs stream
+  download/checksum/installer output into the task card's log viewport
+  (Esc cancels and kills the child); no `tea.ExecProcess` suspension.
 - Do not push, trigger CI beyond the QC workflow, tag, or publish a release
   without the maintainer's explicit instruction for that step; pushing and
   releasing are separate gates.

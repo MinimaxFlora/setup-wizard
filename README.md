@@ -8,18 +8,24 @@
 The ZeroWrt terminal setup wizard: an interactive, full-screen TUI for
 first-run configuration of a ZeroWrt router, without opening LuCI. Run
 `zerowrt` (or `ZeroWrt`) in a terminal and configure the basics, the
-network, plugins, the download acceleration source, the wizard itself, and
-its appearance — every configuration change goes through `uci`. Version
-1.0.0 uses the UI components and styling of EasySB, a project by the same
-author (MinimaxFlora).
+network, plugins, and appearance — every configuration change goes
+through `uci`. Version 1.0.0 uses the UI components and styling of
+EasySB, a project by the same author (MinimaxFlora), and speaks all 43
+LuCI interface languages, following LuCI's language automatically.
 
 ## Features
 
-The main menu has six entries: **Basic settings**, **Network settings**,
-**Plugin market**, **Acceleration source**, **Script update**, and
-**Appearance**.
+The main menu has four entries, in setup order: **Network settings**,
+**Plugin market**, **Basic settings**, and **Appearance**.
 
 ### Basic settings
+
+- **Language** — first entry, like LuCI's System menu. "Follow LuCI
+  (auto)" plus all 43 LuCI languages by their native names; switching
+  re-renders immediately and persists. By default the wizard follows
+  `uci luci.main.lang`.
+- **Acceleration source** and **Wizard update** — see below.
+- **Diagnostics** — redacted report at `/tmp/zerowrt-diagnostics.txt`.
 
 - **Reset root password** — entered twice, never echoed.
 - **Factory reset** — double confirmation, then `firstboot -y` and reboot;
@@ -74,9 +80,13 @@ messed up, **Restore default network configuration** returns
 WAN6 DHCPv6, LAN DHCP/DHCPv6/RA on, fw4 default zones and forwarding)
 without a factory reset; there is deliberately no "restore last
 configuration", because the previous state may itself be broken.
-**Port binding** is its own menu entry: every physical port is listed
-with its current LAN/WAN role and link state; pick the WAN port and the
-rest become LAN, or make all ports LAN.
+**Port binding** is the first network entry and its own page
+(iKuai-style): every physical port is a row with link state/speed and
+its [LAN]/[WAN] role; ←/→/Enter toggles a port in a staged assignment
+(changed rows marked `*`), with explicit Save/Cancel, validation (at
+least one LAN, at most one WAN, all-LAN allowed, single port LAN-only)
+and a change summary before applying. The network guide runs on the
+already-bound WAN port and never asks about ports.
 
 ### Plugin market
 
@@ -90,9 +100,11 @@ rest become LAN, or make all ports LAN.
 Every plugin is downloaded as a `.run` installer plus its `.sha256` file
 from this repository's fixed `package` release, through the selected
 acceleration source. The installer runs only after the SHA-256 checksum
-verifies.
+verifies. Download progress, checksum verification and installer output
+stream into a log viewport inside the TUI frame — the panel never exits
+to the raw terminal; Esc cancels and kills the installer.
 
-### Acceleration source
+### Acceleration source (in Basic settings)
 
 Choose how GitHub downloads are routed: direct GitHub, or one of nine
 acceleration sources — `gh-proxy.com`, `git.yylx.win`, `gh.acmsz.top`,
@@ -103,7 +115,7 @@ choice is persisted through `uci` in `/etc/config/zerowrt` and applies to
 plugin downloads and script updates; SHA-256 verification is unchanged
 whichever source you pick.
 
-### Script update
+### Wizard update (in Basic settings)
 
 Checks this repository's latest GitHub release, downloads the new binary
 for your architecture (`zerowrt-x86_64` or `zerowrt-arm64`) through the
@@ -114,10 +126,12 @@ replaced atomically.
 
 ### Appearance
 
-Four skins — `jade` (default), `aurora`, `ember`, and `graphite` — with
-dark/light following the terminal, and two icon sets, `symbols` and
-`ascii`. Switch skin, dark/light, and icons from the Appearance menu, or
-set them at launch with flags and environment variables (see Usage). Press `d` anywhere in a menu to flip dark/light; skin, dark/light, and icon choices persist in the `zerowrt` UCI config.
+Four skins — `jade` (default), `aurora`, `ember`, and `graphite` — and
+two icon sets, `symbols` and `ascii`, switched from the Appearance
+menu. Dark/light follows the terminal by default and flips with the
+`d` key shown in the footer hints (it is deliberately not a menu
+item). Skin, dark/light, icon and language choices persist in the
+`zerowrt` UCI config.
 
 ## Requirements
 
@@ -166,7 +180,7 @@ the full-screen UI.
 Appearance can also be set at launch:
 
 ```sh
-zerowrt --skin aurora --theme dark --icons ascii
+zerowrt --lang de --skin aurora --theme dark --icons ascii
 SETUP_WIZARD_SKIN=ember SETUP_WIZARD_THEME=light SETUP_WIZARD_ICONS=symbols zerowrt
 NO_COLOR=1 zerowrt   # disable colors
 ```

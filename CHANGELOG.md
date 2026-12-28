@@ -1,10 +1,41 @@
 # Changelog
 
-This project publishes a single release, **v1.0.0**. Fixes are shipped by
-re-releasing the same v1.0.0 tag (assets overwritten), not by stacking new
-version tags. Entries below record what changed in that release.
+This project publishes a single release, **v1.0.0**. Fixes and features
+are shipped by overwriting the v1.0.0 release assets, not by stacking
+new version tags. Entries below record the full v1.0.0 feature set.
 
-## v1.0.0 — first release
+## v1.0.0
+
+- **43 interface languages, aligned with LuCI** (the 42 languages LuCI
+  ships `luci-i18n-base` packages for on OpenWrt 25.12, plus English).
+  All UI strings live in embedded `internal/i18n/locales/*.json`; the
+  wizard follows `uci luci.main.lang` automatically, and Basic
+  settings → Language (first entry, native names, "Follow LuCI (auto)"
+  first) switches live and persists the choice.
+- **Menu layout reordered around the setup journey:** root is Network
+  settings, Plugin market, Basic settings, Appearance; acceleration
+  source and self-update moved into Basic settings; dark/light lives
+  only on the footer `d` key (removed from the Appearance menu).
+- **Port binding is now a per-port editor** (iKuai-style): each physical
+  port shows link state/speed and [LAN]/[WAN] role, ←/→/Enter toggles
+  it in a staged assignment with changed rows marked, explicit
+  Save/Cancel, validation (at least one LAN, at most one WAN, all-LAN
+  allowed, single port LAN-only), and a change summary before applying.
+  The network guide no longer asks about ports; it runs on the bound
+  WAN port and says so.
+- **Speed test** (network settings) uses the Netspeed Test plugin
+  (`luci-app-netspeedtest`, Ookla CLI): without it an in-frame notice
+  explains and points to the plugin market (now carrying Netspeed
+  Test `.run` packages per architecture) or package.tatalvpai.vip;
+  with it the test streams in-frame and reports download/upload/
+  latency. Installing Advanced uninstall now also moves it from its
+  own top-level LuCI menu into Services.
+- **Plugin installs stay inside the TUI frame:** download progress,
+  SHA-256 verification and `.run`/`apk` output stream into a scrolling
+  log viewport, Esc cancels and kills the installer, and the
+  success/failure conclusion with the log stays on screen. No task
+  suspends the panel to the raw terminal any more.
+
 
 - Full-screen TUI built from the EasySB UI components (same author):
   four skins, dark/light toggle (`d`), Symbols/ASCII icons, appearance
@@ -25,7 +56,7 @@ version tags. Entries below record what changed in that release.
 - Acceleration-source picker (sources verified from OpenClash's bundled
   list) for plugin downloads and self-update; checksum verification is
   mandatory on every route.
-- Self-update from the v1.0.0 release with mandatory SHA-256 and a
+- Self-update from the latest release with mandatory SHA-256 and a
   `zerowrt.bak` backup of the previous binary.
 - Diagnostics entry generating a redacted report at
   `/tmp/zerowrt-diagnostics.txt` for problem feedback.

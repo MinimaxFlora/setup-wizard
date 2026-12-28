@@ -103,8 +103,9 @@ func (s *System) DefaultGateway() string {
 // for the standalone port-binding screen.
 type PortInfo struct {
 	Name string
-	Role string // "WAN" | "LAN" | "未分配"
-	Link string // "已连接" | "未连接" | "未知"
+	Role string // "wan" | "lan" | "unassigned" (codes, translated by the UI)
+	Link string // "up" | "down" | "unknown" (codes, translated by the UI)
+	Mbps int    // negotiated speed when the link is up, 0 when unknown
 }
 
 // PortInfos lists physical ports annotated with the role the current
@@ -121,14 +122,14 @@ func (s *System) PortInfos(ctx context.Context) []PortInfo {
 	}
 	var out []PortInfo
 	for _, name := range s.Ports() {
-		role := "未分配"
+		role := "unassigned"
 		switch {
 		case name == wan:
-			role = "WAN"
+			role = "wan"
 		case lan[name]:
-			role = "LAN"
+			role = "lan"
 		}
-		out = append(out, PortInfo{Name: name, Role: role, Link: s.linkState(name)})
+		out = append(out, PortInfo{Name: name, Role: role, Link: s.linkState(name), Mbps: s.linkSpeed(name)})
 	}
 	return out
 }
@@ -137,18 +138,32 @@ func (s *System) linkState(name string) string {
 	if b, err := os.ReadFile(s.Path("/sys/class/net/" + name + "/carrier")); err == nil {
 		switch strings.TrimSpace(string(b)) {
 		case "1":
-			return "已连接"
+			return "up"
 		case "0":
-			return "未连接"
+			return "down"
 		}
 	}
 	if b, err := os.ReadFile(s.Path("/sys/class/net/" + name + "/operstate")); err == nil {
 		switch strings.TrimSpace(string(b)) {
 		case "up":
-			return "已连接"
+			return "up"
 		case "down":
-			return "未连接"
+			return "down"
 		}
 	}
-	return "未知"
+	return "unknown"
+}
+
+// linkSpeed reads the negotiated rate from sysfs; down or virtual
+// links report -1 or an error and become 0 (unknown).
+func (s *System) linkSpeed(name string) int {
+	b, err := os.ReadFile(s.Path("/sys/class/net/" + name + "/speed"))
+	if err != nil {
+		return 0
+	}
+	n, err := strconv.Atoi(strings.TrimSpace(string(b)))
+	if err != nil || n <= 0 {
+		return 0
+	}
+	return n
 }

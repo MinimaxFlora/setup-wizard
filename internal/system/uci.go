@@ -3,9 +3,10 @@ package system
 
 import (
 	"context"
-	"fmt"
 	"regexp"
 	"strings"
+
+	"github.com/MinimaxFlora/setup-wizard/internal/i18n"
 )
 
 // UCI access goes through the uci CLI, never direct config edits, so delta
@@ -25,7 +26,12 @@ func (s *System) UCISet(ctx context.Context, key, value string) error {
 }
 
 // UCIDel deletes a key; a missing key is not an error, a real failure is.
+// UCIDel deletes an option; deleting an absent option is success
+// (uci exits 1 for it), so cleanup of optional residue is idempotent.
 func (s *System) UCIDel(ctx context.Context, key string) error {
+	if _, err := s.Exec(ctx, "", s.UCI, "-q", "get", key); err != nil {
+		return nil
+	}
 	_, err := s.Run(ctx, s.UCI, "-q", "delete", key)
 	return err
 }
@@ -116,7 +122,7 @@ func (s *System) MirrorID(ctx context.Context) string {
 
 func (s *System) SetMirrorID(ctx context.Context, id string) error {
 	if err := s.SaveSettings(ctx, map[string]string{"mirror": id}); err != nil {
-		return fmt.Errorf("保存加速源失败: %w", err)
+		return i18n.Wrap("settings.mirror_save_failed", err)
 	}
 	return nil
 }

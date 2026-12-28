@@ -3,10 +3,11 @@ package system
 
 import (
 	"context"
-	"fmt"
 	"os"
 	"path/filepath"
 	"sort"
+
+	"github.com/MinimaxFlora/setup-wizard/internal/i18n"
 )
 
 // Settings is the wizard's own persisted state in /etc/config/zerowrt:
@@ -18,16 +19,20 @@ type Settings struct {
 	Skin   string
 	Theme  string // dark | light | "" (follow terminal)
 	Icons  string // symbols | ascii | ""
+	// Language is the user's explicit TUI language choice (LuCI code);
+	// empty means follow LuCI's language.
+	Language string
 }
 
 // LoadSettings reads persisted settings; a missing config file or section
 // is the normal first-run state and yields zero values, never an error.
 func (s *System) LoadSettings(ctx context.Context) Settings {
 	return Settings{
-		Mirror: s.UCIGet(ctx, "zerowrt.settings.mirror"),
-		Skin:   s.UCIGet(ctx, "zerowrt.settings.skin"),
-		Theme:  s.UCIGet(ctx, "zerowrt.settings.theme"),
-		Icons:  s.UCIGet(ctx, "zerowrt.settings.icons"),
+		Mirror:   s.UCIGet(ctx, "zerowrt.settings.mirror"),
+		Skin:     s.UCIGet(ctx, "zerowrt.settings.skin"),
+		Theme:    s.UCIGet(ctx, "zerowrt.settings.theme"),
+		Icons:    s.UCIGet(ctx, "zerowrt.settings.icons"),
+		Language: s.UCIGet(ctx, "zerowrt.settings.language"),
 	}
 }
 
@@ -51,17 +56,17 @@ func (s *System) ensureSettingsConfig() error {
 	return f.Close()
 }
 
-// SaveSettings persists the given keys (mirror/skin/theme/icons) in one
+// SaveSettings persists the given keys (mirror/skin/theme/icons/language) in one
 // uci transaction, creating the config file first when needed.
 func (s *System) SaveSettings(ctx context.Context, kv map[string]string) error {
 	if len(kv) == 0 {
 		return nil
 	}
 	if err := s.ensureSettingsConfig(); err != nil {
-		return fmt.Errorf("保存设置失败: %w", err)
+		return i18n.Wrap("settings.save_failed", err)
 	}
 	if err := s.UCISet(ctx, "zerowrt.settings", "settings"); err != nil {
-		return fmt.Errorf("保存设置失败: %w", err)
+		return i18n.Wrap("settings.save_failed", err)
 	}
 	keys := make([]string, 0, len(kv))
 	for k := range kv {
@@ -71,12 +76,12 @@ func (s *System) SaveSettings(ctx context.Context, kv map[string]string) error {
 	for _, k := range keys {
 		if err := s.UCISet(ctx, "zerowrt.settings."+k, kv[k]); err != nil {
 			s.UCIRevert(ctx, "zerowrt")
-			return fmt.Errorf("保存设置失败: %w", err)
+			return i18n.Wrap("settings.save_failed", err)
 		}
 	}
 	if err := s.UCICommit(ctx, "zerowrt"); err != nil {
 		s.UCIRevert(ctx, "zerowrt")
-		return fmt.Errorf("保存设置失败: %w", err)
+		return i18n.Wrap("settings.save_failed", err)
 	}
 	return nil
 }

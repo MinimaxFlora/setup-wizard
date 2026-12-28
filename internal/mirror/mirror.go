@@ -13,6 +13,8 @@ import (
 	"regexp"
 	"strings"
 	"time"
+
+	"github.com/MinimaxFlora/setup-wizard/internal/i18n"
 )
 
 // Source is one selectable download route. Prefix is prepended to the
@@ -29,7 +31,7 @@ type Source struct {
 // config stores only the ID, so a tampered config can never redirect
 // downloads to an arbitrary host.
 var Sources = []Source{
-	{ID: "direct", Name: "直连 GitHub", Prefix: ""},
+	{ID: "direct", Name: "mirror.direct", Prefix: ""},
 	{ID: "gh-proxy", Name: "gh-proxy.com", Prefix: "https://gh-proxy.com/"},
 	{ID: "git-yylx", Name: "git.yylx.win", Prefix: "https://git.yylx.win/"},
 	{ID: "gh-acmsz", Name: "gh.acmsz.top", Prefix: "https://gh.acmsz.top/"},
@@ -39,6 +41,18 @@ var Sources = []Source{
 	{ID: "g-z321", Name: "g.z321.cc.cd", Prefix: "https://g.z321.cc.cd/"},
 	{ID: "xsadwsd", Name: "xsadwsd.kdns.fr", Prefix: "https://xsadwsd.kdns.fr/"},
 	{ID: "777-z321", Name: "777.z321.cc.cd", Prefix: "https://777.z321.cc.cd/"},
+}
+
+// DisplayName renders the source name; only the direct route has a
+// translatable name (its Name field is an i18n key), mirrors show hostnames.
+func (s Source) DisplayName(tr *i18n.Bundle) string {
+	if s.ID == "direct" && tr != nil {
+		return tr.T("mirror.direct")
+	}
+	if s.ID == "direct" {
+		return "Direct GitHub"
+	}
+	return s.Name
 }
 
 // ByID resolves a persisted ID, falling back to direct.
@@ -86,33 +100,33 @@ var httpClient = &http.Client{Timeout: 30 * time.Second}
 // /releases/latest redirect, so the version is primarily parsed from the
 // fixed sha256sums asset of the latest release (probe-verified through
 // the allowlisted sources), with the redirect as a last resort.
-func (s Source) LatestTag(ctx context.Context, repo string) (string, error) {
+func (s Source) LatestTag(ctx context.Context, repo string, tr *i18n.Bundle) (string, error) {
 	var errs []string
 	if s.Prefix == "" {
 		if tag, err := latestViaAPI(ctx, repo); err == nil {
 			return tag, nil
 		} else {
-			errs = append(errs, err.Error())
+			errs = append(errs, tr.Format(err))
 		}
 	}
 	if tag, err := s.latestViaSums(ctx, repo); err == nil {
 		return tag, nil
 	} else {
-		errs = append(errs, err.Error())
+		errs = append(errs, tr.Format(err))
 	}
 	if tag, err := s.latestViaRedirect(ctx, repo); err == nil {
 		return tag, nil
 	} else {
-		errs = append(errs, err.Error())
+		errs = append(errs, tr.Format(err))
 	}
 	if s.Prefix != "" {
 		if tag, err := latestViaAPI(ctx, repo); err == nil {
 			return tag, nil
 		} else {
-			errs = append(errs, err.Error())
+			errs = append(errs, tr.Format(err))
 		}
 	}
-	return "", fmt.Errorf("查询最新版本失败（%s）: %s", s.Name, strings.Join(errs, "; "))
+	return "", i18n.Errf("mirror.latest_failed", s.DisplayName(tr), strings.Join(errs, "; "))
 }
 
 func latestViaAPI(ctx context.Context, repo string) (string, error) {
@@ -137,7 +151,7 @@ func latestViaAPI(ctx context.Context, repo string) (string, error) {
 		return "", err
 	}
 	if body.TagName == "" {
-		return "", fmt.Errorf("GitHub API 未返回版本号")
+		return "", i18n.Errf("mirror.api_no_version")
 	}
 	return body.TagName, nil
 }
@@ -161,16 +175,16 @@ func (s Source) latestViaRedirect(ctx context.Context, repo string) (string, err
 	defer resp.Body.Close()
 	loc := resp.Header.Get("Location")
 	if loc == "" {
-		return "", fmt.Errorf("%s 未返回重定向（%s）", s.Name, resp.Status)
+		return "", i18n.Errf("mirror.no_redirect", s.DisplayName(nil), resp.Status)
 	}
 	// Location looks like .../releases/tag/v1.0.0, possibly mirror-prefixed.
 	idx := strings.LastIndex(loc, "/releases/tag/")
 	if idx < 0 {
-		return "", fmt.Errorf("无法从重定向解析版本号: %s", loc)
+		return "", i18n.Errf("mirror.bad_redirect", loc)
 	}
 	tag := strings.Trim(loc[idx+len("/releases/tag/"):], "/")
 	if tag == "" || strings.ContainsAny(tag, "/?# ") {
-		return "", fmt.Errorf("无法从重定向解析版本号: %s", loc)
+		return "", i18n.Errf("mirror.bad_redirect", loc)
 	}
 	return tag, nil
 }
@@ -203,7 +217,7 @@ func (s Source) latestViaSums(ctx context.Context, repo string) (string, error) 
 func parseSumsVersion(body []byte) (string, error) {
 	m := sumsVersion.FindSubmatch(body)
 	if m == nil {
-		return "", fmt.Errorf("sha256sums 中未找到版本号")
+		return "", i18n.Errf("mirror.no_version_in_sums")
 	}
 	return "v" + string(m[1]), nil
 }

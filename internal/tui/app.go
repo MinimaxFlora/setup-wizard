@@ -15,6 +15,7 @@ import (
 
 	"github.com/MinimaxFlora/setup-wizard/internal/domain"
 	"github.com/MinimaxFlora/setup-wizard/internal/features"
+	"github.com/MinimaxFlora/setup-wizard/internal/i18n"
 	"github.com/MinimaxFlora/setup-wizard/internal/icons"
 	"github.com/MinimaxFlora/setup-wizard/internal/mirror"
 	"github.com/MinimaxFlora/setup-wizard/internal/system"
@@ -30,12 +31,14 @@ type Options struct {
 	SkinID string
 	Theme  string // dark | light | "" (follow terminal)
 	Icons  string // symbols | ascii | ""
+	Lang   string // LuCI language code | "" (saved choice, then LuCI)
 }
 
 // App is the single Bubble Tea model.
 type App struct {
 	sys  *system.System
 	svc  *features.Service
+	tr   *i18n.Bundle
 	skin theme.Skin
 	dark bool
 	auto bool
@@ -48,11 +51,13 @@ type App struct {
 	status system.Status
 	ready  bool
 
-	form   *formModel
-	task   *taskModel
-	report *reportModel
-	toast  string
-	guide  *guideState
+	form    *formModel
+	task    *taskModel
+	report  *reportModel
+	toast   string
+	guide   *guideState
+	binding *bindingState
+	lastLog []string
 }
 
 // guideState accumulates the network guide answers across screens.
@@ -83,9 +88,17 @@ func New(sys *system.System, svc *features.Service, opts Options) *App {
 	case "symbols":
 		ic = icons.Symbols()
 	}
+	// Language priority: --lang flag, then the user's saved TUI
+	// choice, then LuCI's language, then the POSIX locale, then the
+	// default. The bundle is shared with the service and system
+	// layers so every string renders in the same language.
+	lang := i18n.Detect(firstNonEmpty(opts.Lang, saved.Language),
+		sys.UCIGet(context.Background(), "luci.main.lang"), localeEnv())
+	tr := i18n.New(lang)
+	sys.Tr, svc.Tr = tr, tr
 	// NO_COLOR only disables colour; it must not downgrade glyphs to
 	// ASCII letters (ttyd sets it while rendering Unicode fine).
-	a := &App{sys: sys, svc: svc, skin: skin, dark: dark, auto: auto, ic: ic}
+	a := &App{sys: sys, svc: svc, tr: tr, skin: skin, dark: dark, auto: auto, ic: ic}
 	a.stack = []*menu{a.rootMenu()}
 	return a
 }
@@ -101,21 +114,21 @@ func (a *App) persistAppearance() tea.Cmd {
 	sys := a.sys
 	return func() tea.Msg {
 		if err := sys.SaveSettings(context.Background(), kv); err != nil {
-			return toastMsg("外观保存失败: " + err.Error())
+			return toastMsg(a.tr.Format(err))
 		}
 		return toastMsg("")
 	}
 }
 
-// toggleDark flips dark/light live and persists it; bound to the d key
-// shown in the footer hints and to the appearance menu entry.
+// toggleDark flips dark/light live and persists it; bound only to
+// the d key shown in the footer hints (no duplicate menu entry).
 func (a *App) toggleDark() tea.Cmd {
 	a.dark = !a.dark
 	a.auto = false
 	if a.dark {
-		a.toast = "已切换为深色"
+		a.toast = a.t("appearance.dark_switched")
 	} else {
-		a.toast = "已切换为浅色"
+		a.toast = a.t("appearance.light_switched")
 	}
 	return a.persistAppearance()
 }
@@ -206,8 +219,15 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return a, nil
 	case taskDoneMsg:
 		return a.finishTask(msg)
-	case execDoneMsg:
-		return a.finishExec(msg)
+	case taskLogMsg:
+		if a.task != nil {
+			a.task.lines = append(a.task.lines, string(msg))
+			if len(a.task.lines) > 2000 {
+				a.task.lines = a.task.lines[len(a.task.lines)-2000:]
+			}
+			return a, listenLog(a.task.logCh)
+		}
+		return a, nil
 	case tea.KeyPressMsg:
 		return a.handleKey(msg)
 	}
@@ -227,8 +247,20 @@ func (a *App) handleKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	case a.form != nil:
 		return a.handleFormKey(msg)
 	case a.task != nil:
-		if key == "esc" && !a.task.done {
-			a.task.cancel()
+		switch key {
+		case "esc":
+			if !a.task.done {
+				a.task.lines = append(a.task.lines, a.t("task.cancelling"))
+				a.task.cancel()
+			}
+		case "up", "k":
+			if a.task.scroll < len(a.task.lines) {
+				a.task.scroll++
+			}
+		case "down", "j":
+			if a.task.scroll > 0 {
+				a.task.scroll--
+			}
 		}
 		return a, nil
 	case a.report != nil:
@@ -246,6 +278,14 @@ func (a *App) handleKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	}
 
 	m := a.stack[len(a.stack)-1]
+	// Port-binding page: left/right/space flip the selected port's
+	// role in place, like iKuai's per-port assignment.
+	if m.binding && (key == "left" || key == "right" || key == "space") {
+		if m.index < len(a.binding.ports) {
+			a.togglePort(a.binding.ports[m.index].name)
+		}
+		return a, nil
+	}
 	switch key {
 	case "d":
 		return a, a.toggleDark()
@@ -295,4 +335,9 @@ func (a *App) View() tea.View {
 	v := tea.NewView(a.frame())
 	v.AltScreen = true
 	return v
+}
+
+// localeEnv returns the POSIX locale from the environment.
+func localeEnv() string {
+	return firstNonEmpty(os.Getenv("LC_ALL"), os.Getenv("LC_MESSAGES"), os.Getenv("LANG"))
 }

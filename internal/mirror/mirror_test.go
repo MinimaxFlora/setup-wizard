@@ -3,6 +3,7 @@ package mirror
 
 import (
 	"context"
+	"github.com/MinimaxFlora/setup-wizard/internal/i18n"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -39,7 +40,7 @@ func TestLatestTagViaRedirect(t *testing.T) {
 	}))
 	defer srv.Close()
 	src := Source{ID: "test", Name: "test", Prefix: srv.URL + "/"}
-	tag, err := src.LatestTag(context.Background(), "MinimaxFlora/setup-wizard")
+	tag, err := src.LatestTag(context.Background(), "MinimaxFlora/setup-wizard", i18n.New("en"))
 	if err != nil || tag != "v9.9.9" {
 		t.Fatalf("tag = %q, %v", tag, err)
 	}

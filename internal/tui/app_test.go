@@ -130,8 +130,10 @@ func TestAppearanceMenuBottomItemsReadable(t *testing.T) {
 		for _, idx := range []int{len(top.items) - 2, len(top.items) - 1} {
 			top.index = idx
 			frame := ansi.ReplaceAllString(a.Snapshot(100, 36), "")
-			if !strings.Contains(frame, "深色 / 浅色切换") ||
-				!strings.Contains(frame, "图标 Symbols / ASCII 切换") {
+			if strings.Contains(frame, "深色 / 浅色切换") {
+				t.Fatalf("%s idx %d: dark/light must not be a menu item (d key only):\n%s", skin, idx, frame)
+			}
+			if !strings.Contains(frame, "图标 Symbols / ASCII 切换") {
 				t.Fatalf("%s idx %d: bottom items missing:\n%s", skin, idx, frame)
 			}
 			for _, line := range strings.Split(a.Snapshot(100, 36), "\n") {
@@ -153,5 +155,84 @@ func TestDarkToggleKeyAndHints(t *testing.T) {
 	}
 	if !strings.Contains(ansi.ReplaceAllString(a.hints(), ""), "d 深浅切换") {
 		t.Fatalf("hints must advertise d: %q", a.hints())
+	}
+}
+
+func TestMenuLayoutOrder(t *testing.T) {
+	a := testApp(t)
+	root := a.rootMenu()
+	wantRoot := []string{"网络设置", "插件市场", "基本设置", "外观"}
+	for i, want := range wantRoot {
+		if root.items[i].label != want {
+			t.Errorf("root[%d]=%q want %q", i, root.items[i].label, want)
+		}
+	}
+	net := a.networkMenu()
+	if net.items[0].label != "网口绑定" || net.items[1].label != "网络向导" {
+		t.Errorf("network menu must start with port binding then guide: %q, %q",
+			net.items[0].label, net.items[1].label)
+	}
+	basic := a.basicMenu()
+	if !strings.HasPrefix(basic.items[0].label, "语言") {
+		t.Errorf("basic settings must start with language: %q", basic.items[0].label)
+	}
+	// No duplicated entries across root and basic.
+	seen := map[string]bool{}
+	for _, it := range root.items {
+		seen[it.label] = true
+	}
+	for _, it := range basic.items {
+		if seen[it.label] {
+			t.Errorf("duplicated menu entry %q", it.label)
+		}
+	}
+}
+
+func TestLanguageMenuAndSwitch(t *testing.T) {
+	a := testApp(t)
+	m := a.languageMenu()
+	if !strings.Contains(m.items[0].label, "跟随 LuCI") {
+		t.Fatalf("first language entry must follow LuCI: %q", m.items[0].label)
+	}
+	if len(m.items) != 44 {
+		t.Fatalf("language menu entries=%d want 44 (follow + 43)", len(m.items))
+	}
+	a.stack = []*menu{a.rootMenu(), a.basicMenu(), m}
+	a.switchLanguage("de")
+	if a.tr.Code() != "de" {
+		t.Fatalf("language not switched: %s", a.tr.Code())
+	}
+	if got := a.stack[0].title; got == "主菜单" {
+		t.Fatalf("stack not rebuilt in new language: %q", got)
+	}
+}
+
+func TestPortBindingToggle(t *testing.T) {
+	a := testApp(t)
+	a.portBindingAction()
+	if a.binding == nil {
+		t.Fatal("binding screen must open")
+	}
+	top := a.stack[len(a.stack)-1]
+	if !top.binding {
+		t.Fatal("binding menu flag missing")
+	}
+	// Toggle eth0 to WAN, then eth1: eth0 must visibly return to LAN.
+	a.togglePort("eth0")
+	if a.binding.wan != "eth0" {
+		t.Fatalf("wan=%q want eth0", a.binding.wan)
+	}
+	a.togglePort("eth1")
+	if a.binding.wan != "eth1" {
+		t.Fatalf("wan=%q want eth1", a.binding.wan)
+	}
+	frame := ansi.ReplaceAllString(a.Snapshot(100, 36), "")
+	if !strings.Contains(frame, "eth0  [LAN]") || !strings.Contains(frame, "eth1  [WAN]") {
+		t.Fatalf("binding frame wrong:\n%s", frame)
+	}
+	// Toggling the WAN off makes all LAN (side-router wiring).
+	a.togglePort("eth1")
+	if a.binding.wan != "" {
+		t.Fatalf("wan=%q want all LAN", a.binding.wan)
 	}
 }

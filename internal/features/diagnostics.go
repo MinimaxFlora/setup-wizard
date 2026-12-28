@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/MinimaxFlora/setup-wizard/internal/i18n"
 	"github.com/MinimaxFlora/setup-wizard/internal/mirror"
 	"github.com/MinimaxFlora/setup-wizard/internal/system"
 )
@@ -21,22 +22,23 @@ const DiagnosticsPath = "/tmp/zerowrt-diagnostics.txt"
 func (s *Service) Diagnostics(ctx context.Context) (string, error) {
 	st := s.Sys.CollectStatus(ctx)
 	var b strings.Builder
-	fmt.Fprintf(&b, "setup-wizard 诊断信息\n")
-	fmt.Fprintf(&b, "向导版本: v%s\n", system.Version)
-	fmt.Fprintf(&b, "固件: %s\n", orUnknown(st.Firmware))
-	fmt.Fprintf(&b, "架构: %s\n", orUnknown(st.Arch))
-	fmt.Fprintf(&b, "LAN: %s\n", orUnknown(st.LANNet))
-	fmt.Fprintf(&b, "WAN: %s（%s）\n", orUnknown(st.WANProto), orUnknown(st.WANPort))
+	fmt.Fprint(&b, s.T("diag.title"))
+	fmt.Fprint(&b, s.T("diag.version", system.Version))
+	fmt.Fprint(&b, s.T("diag.firmware", s.orUnknown(st.Firmware)))
+	fmt.Fprint(&b, s.T("diag.arch", s.orUnknown(st.Arch)))
+	fmt.Fprintf(&b, "LAN: %s\n", s.orUnknown(st.LANNet))
+	fmt.Fprintf(&b, "WAN: %s (%s)\n", s.orUnknown(st.WANProto), s.orUnknown(st.WANPort))
 	for _, p := range s.Sys.PortInfos(ctx) {
-		fmt.Fprintf(&b, "网口 %s: %s · %s\n", p.Name, p.Role, p.Link)
+		fmt.Fprint(&b, s.T("diag.port", p.Name, s.T("port.role_"+p.Role), s.T("port.link_"+p.Link)))
 	}
-	fmt.Fprintf(&b, "加速源: %s\n", mirror.ByID(st.MirrorID).Name)
+	fmt.Fprint(&b, s.T("diag.mirror", mirror.ByID(st.MirrorID).DisplayName(s.Tr)))
+	fmt.Fprint(&b, s.T("diag.language", s.langCode()))
 	for _, p := range Plugins {
-		state := "未安装"
+		state := s.T("diag.not_installed")
 		if _, err := s.Sys.Run(ctx, s.Sys.APK, "info", "-e", "luci-app-"+p.ID); err == nil {
-			state = "已安装"
+			state = s.T("diag.installed")
 		}
-		fmt.Fprintf(&b, "插件 %s: %s\n", p.Name, state)
+		fmt.Fprint(&b, s.T("diag.plugin", p.DisplayName(s.Tr), state))
 	}
 	report := b.String()
 	path := s.Sys.Path(DiagnosticsPath)
@@ -44,14 +46,21 @@ func (s *Service) Diagnostics(ctx context.Context) (string, error) {
 		return "", err
 	}
 	if err := os.WriteFile(path, []byte(report), 0o644); err != nil {
-		return "", fmt.Errorf("写入诊断文件失败: %w", err)
+		return "", i18n.Wrap("diag.write_failed", err)
 	}
-	return report + "\n已写入 " + DiagnosticsPath + "，反馈问题时可附上该文件。", nil
+	return report + s.T("diag.written", DiagnosticsPath), nil
 }
 
-func orUnknown(v string) string {
+func (s *Service) orUnknown(v string) string {
 	if v == "" {
-		return "未知"
+		return s.T("common.unknown")
 	}
 	return v
+}
+
+func (s *Service) langCode() string {
+	if s.Tr == nil {
+		return i18n.Default
+	}
+	return s.Tr.Code()
 }

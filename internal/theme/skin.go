@@ -55,7 +55,7 @@ type Metrics struct {
 type Skin struct {
 	ID    string
 	Name  string
-	Note  string
+	Note  string // i18n key for the skin description
 	Dark  Palette
 	Light Palette
 	Met   Metrics
@@ -127,7 +127,7 @@ func jadeSkin() Skin {
 	return Skin{
 		ID:   "jade",
 		Name: "Jade",
-		Note: "圆角卡片 · 玉色标题栏",
+		Note: "skin.jade.note",
 		Dark: Palette{
 			Primary:      lipgloss.Color("#34c59b"),
 			Accent:       lipgloss.Color("#d9a95c"),
@@ -182,7 +182,7 @@ func auroraSkin() Skin {
 	return Skin{
 		ID:   "aurora",
 		Name: "Aurora",
-		Note: "圆角卡片 · 蓝紫渐变标题",
+		Note: "skin.aurora.note",
 		Dark: Palette{
 			Primary:      lipgloss.Color("#38bdf8"),
 			Accent:       lipgloss.Color("#6366f1"),
@@ -236,7 +236,7 @@ func emberSkin() Skin {
 	return Skin{
 		ID:   "ember",
 		Name: "Ember",
-		Note: "暖色面板 · 双线边框",
+		Note: "skin.ember.note",
 		Dark: Palette{
 			Primary:      lipgloss.Color("#fb923c"),
 			Accent:       lipgloss.Color("#f472b6"),
@@ -290,7 +290,7 @@ func graphiteSkin() Skin {
 	return Skin{
 		ID:   "graphite",
 		Name: "Graphite",
-		Note: "扁平无框 · 青色点缀",
+		Note: "skin.graphite.note",
 		Dark: Palette{
 			Primary:      lipgloss.Color("#2dd4bf"),
 			Accent:       lipgloss.Color("#22d3ee"),
