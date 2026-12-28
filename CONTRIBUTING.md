@@ -55,7 +55,7 @@ behavior is covered — especially for anything that writes `uci` configuration.
   restoring its own backups.
 - **Network changes must be rollback-safe.** Anything that can cut the user's
   connection goes through `backup_network` + `apply_network`, so the
-  120-second automatic rollback stays armed. See
+  90-second automatic rollback stays armed. See
   [docs/design.md](docs/design.md#network-rollback).
 - **Validate before writing.** Reject invalid IPs, netmasks, and empty
   credentials before the first `uci` write, so a typo never leaves a

@@ -17,14 +17,18 @@ import (
 
 var configFiles = []string{"network", "dhcp", "firewall"}
 
-// rollbackSeconds is the confirmation window; tests shrink it via env.
+// RollbackSeconds is the safety-net window for changes that sever the
+// current connection (LAN IP, port binding, router mode): the change
+// applies immediately, and only an unconfirmed one is undone after this
+// long, mirroring LuCI's 90-second apply rollback. Ordinary settings
+// never arm it. Tests shrink it via env.
 func rollbackSeconds() int {
 	if v := os.Getenv("ZW_ROLLBACK_SECONDS"); v != "" {
 		if n, err := strconv.Atoi(v); err == nil && n >= 0 {
 			return n
 		}
 	}
-	return 120
+	return 90
 }
 
 func newGeneration() string {
@@ -50,6 +54,11 @@ func (s *Service) backupNetwork(gen string) error {
 		if err := os.WriteFile(filepath.Join(dir, f), b, 0o600); err != nil {
 			return fmt.Errorf("备份 %s 配置失败，已中止: %w", f, err)
 		}
+	}
+	// Keep a persistent copy as the restorable "last configuration";
+	// the per-generation copy above is the safety net's own.
+	if err := s.saveLastBackup(); err != nil {
+		return err
 	}
 	if err := os.MkdirAll(s.Sys.StateDir, 0o700); err != nil {
 		return err
@@ -152,4 +161,32 @@ func (s *Service) restartServices(ctx context.Context) error {
 		return fmt.Errorf("服务重启失败: %s", strings.Join(errs, "; "))
 	}
 	return nil
+}
+
+// PendingRollback reports whether an applied network change is still
+// waiting for confirmation, and how many seconds remain before the
+// watcher restores the old configuration. The confirmation entry is
+// only shown while this is true; it is never a resident menu item.
+func (s *Service) PendingRollback() (remaining int, pending bool) {
+	genBytes, err := os.ReadFile(s.Sys.CurrentGenFile())
+	if err != nil {
+		return 0, false
+	}
+	gen := strings.TrimSpace(string(genBytes))
+	if gen == "" {
+		return 0, false
+	}
+	if b, err := os.ReadFile(s.Sys.KeepFile()); err == nil &&
+		strings.TrimSpace(string(b)) == gen {
+		return 0, false
+	}
+	info, err := os.Stat(s.Sys.CurrentGenFile())
+	if err != nil {
+		return 0, false
+	}
+	remaining = rollbackSeconds() - int(time.Since(info.ModTime()).Seconds())
+	if remaining <= 0 {
+		return 0, false
+	}
+	return remaining, true
 }

@@ -77,13 +77,14 @@ func Symbols() Set {
 	}
 }
 
-// ASCII is the fallback for terminals that cannot render Unicode: one printable
-// ASCII character per slot, still one column wide.
+// ASCII is the fallback for terminals that cannot render Unicode. Every
+// glyph is a punctuation mark with an obvious meaning, never a bare letter:
+// a letter reads as a typo in a menu, a symbol reads as an icon.
 func ASCII() Set {
 	return Set{
 		ID:        "ascii",
-		Host:      "@",
-		Service:   "&",
+		Host:      "#",
+		Service:   "*",
 		Running:   "*",
 		Stopped:   ".",
 		Enabled:   "+",
@@ -92,32 +93,107 @@ func ASCII() Set {
 		Arrow:     ">",
 		OK:        "+",
 		Warn:      "!",
-		Err:       "x",
-		Info:      "i",
-		Core:      "K",
+		Err:       "!",
+		Info:      "?",
+		Core:      "*",
 		System:    "#",
 		Rocket:    "^",
-		Globe:     "D",
-		Account:   "U",
-		Subscribe: "S",
-		Link:      "=",
-		QR:        "q",
-		Tool:      "t",
+		Globe:     "@",
+		Account:   "+",
+		Subscribe: "~",
+		Link:      ">",
+		QR:        "#",
+		Tool:      "*",
 		Speed:     "~",
-		Refresh:   "R",
-		Trash:     "X",
-		Download:  "v",
+		Refresh:   "~",
+		Trash:     "-",
+		Download:  ">",
 	}
 }
 
-// Detect picks the palette from the environment. Only an explicit request for the
-// ASCII fallback leaves the Unicode palette; anything else, including the "nerd"
-// value older releases documented, gets the default symbols.
-func Detect() Set {
-	switch strings.ToLower(strings.TrimSpace(os.Getenv("SETUP_WIZARD_ICONS"))) {
+// Detect picks the palette from the environment.
+func Detect() Set { return DetectEnv(os.Getenv) }
+
+// DetectEnv is Detect with an injectable environment for tests. Only an
+// explicit ASCII request or a terminal that cannot do Unicode (TERM=dumb,
+// a C/POSIX locale) leaves the symbols palette; xterm-family terminals,
+// including LuCI's ttyd, always get symbols. NO_COLOR is about colour,
+// not glyphs, and must never downgrade the icons.
+func DetectEnv(getenv func(string) string) Set {
+	switch strings.ToLower(strings.TrimSpace(getenv("SETUP_WIZARD_ICONS"))) {
 	case "0", "false", "no", "off", "ascii", "none", "plain":
 		return ASCII()
-	default:
+	case "symbols", "unicode", "nerd", "1", "on", "true", "yes":
 		return Symbols()
 	}
+	if term := strings.ToLower(strings.TrimSpace(getenv("TERM"))); term == "dumb" || term == "unknown" {
+		return ASCII()
+	}
+	for _, key := range []string{"LC_ALL", "LC_CTYPE", "LANG"} {
+		if v := strings.TrimSpace(getenv(key)); v != "" {
+			if v == "C" || v == "POSIX" || strings.HasPrefix(v, "C.") {
+				return ASCII()
+			}
+			break
+		}
+	}
+	return Symbols()
+}
+
+// Glyph resolves an icon by field name so menus can store the name and
+// re-render correctly after the icon set is switched live.
+func (s Set) Glyph(name string) string {
+	switch name {
+	case "Host":
+		return s.Host
+	case "Service":
+		return s.Service
+	case "Running":
+		return s.Running
+	case "Stopped":
+		return s.Stopped
+	case "Enabled":
+		return s.Enabled
+	case "Disabled":
+		return s.Disabled
+	case "Bullet":
+		return s.Bullet
+	case "Arrow":
+		return s.Arrow
+	case "OK":
+		return s.OK
+	case "Warn":
+		return s.Warn
+	case "Err":
+		return s.Err
+	case "Info":
+		return s.Info
+	case "Core":
+		return s.Core
+	case "System":
+		return s.System
+	case "Rocket":
+		return s.Rocket
+	case "Globe":
+		return s.Globe
+	case "Account":
+		return s.Account
+	case "Subscribe":
+		return s.Subscribe
+	case "Link":
+		return s.Link
+	case "QR":
+		return s.QR
+	case "Tool":
+		return s.Tool
+	case "Speed":
+		return s.Speed
+	case "Refresh":
+		return s.Refresh
+	case "Trash":
+		return s.Trash
+	case "Download":
+		return s.Download
+	}
+	return s.Bullet
 }

@@ -103,3 +103,44 @@ func TestVerifySHA256(t *testing.T) {
 		t.Fatal("tampered file must fail verification")
 	}
 }
+
+// TestSaveSettingsCreatesConfigFile is the first-run regression: with no
+// /etc/config/zerowrt, saving the acceleration source must create the
+// file and then write through uci instead of "Entry not found".
+func TestSaveSettingsCreatesConfigFile(t *testing.T) {
+	root := t.TempDir()
+	sys := New()
+	sys.Root = root
+	var calls []string
+	sys.Exec = func(ctx context.Context, stdin, name string, args ...string) (string, error) {
+		calls = append(calls, name+" "+strings.Join(args, " "))
+		if strings.Contains(strings.Join(args, " "), "-q get") {
+			return "", nil
+		}
+		return "", nil
+	}
+	if got := sys.LoadSettings(context.Background()); got.Mirror != "" {
+		t.Fatalf("missing config must read as defaults, got %+v", got)
+	}
+	if err := sys.SetMirrorID(context.Background(), "gh-proxy"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(filepath.Join(root, "etc/config/zerowrt")); err != nil {
+		t.Fatalf("config file not created: %v", err)
+	}
+	joined := strings.Join(calls, "\n")
+	for _, want := range []string{
+		"uci set zerowrt.settings=settings",
+		"uci set zerowrt.settings.mirror=gh-proxy",
+		"uci commit zerowrt",
+	} {
+		if !strings.Contains(joined, want) {
+			t.Errorf("missing %q in:\n%s", want, joined)
+		}
+	}
+	if err := sys.SaveSettings(context.Background(), map[string]string{
+		"skin": "graphite", "theme": "light", "icons": "ascii",
+	}); err != nil {
+		t.Fatal(err)
+	}
+}

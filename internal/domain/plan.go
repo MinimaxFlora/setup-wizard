@@ -231,3 +231,21 @@ func CompareVersion(a, b string) int {
 	}
 	return 0
 }
+
+// DHCPPool returns the LAN DHCP pool offset/limit for a prefix, following
+// the iStoreOS quickstart range rule: start at .100 when the subnet is
+// roomy, otherwise shrink toward the network address, always inside the
+// subnet and clear of the broadcast address.
+func DHCPPool(prefix int) (start, limit int) {
+	hosts := 1 << (32 - prefix)
+	switch {
+	case hosts >= 256:
+		return 100, 150
+	case hosts >= 64:
+		return 10, hosts - 15
+	case hosts >= 16:
+		return 2, hosts - 3
+	default:
+		return 2, 1
+	}
+}

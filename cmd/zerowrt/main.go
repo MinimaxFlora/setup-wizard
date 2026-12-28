@@ -77,7 +77,7 @@ func main() {
 			},
 		},
 		&cobra.Command{
-			Use: "keep", Short: "确认保留新网络配置（取消 120 秒回滚）",
+			Use: "keep", Short: "确认保留新网络配置（取消 90 秒回滚）",
 			RunE: func(cmd *cobra.Command, args []string) error {
 				out, err := svc.KeepNetwork()
 				fmt.Println(out)

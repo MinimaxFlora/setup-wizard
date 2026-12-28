@@ -87,3 +87,45 @@ func TestDetectSelectsPalette(t *testing.T) {
 		t.Errorf("unset SETUP_WIZARD_ICONS gave %q, want symbols", got)
 	}
 }
+
+// TestASCIINeverUsesLetters guards the ttyd feedback: fallback icons
+// must be punctuation symbols, never bare letters like t/v/K.
+func TestASCIINeverUsesLetters(t *testing.T) {
+	set := ASCII()
+	glyphs := []string{set.Host, set.Service, set.Running, set.Stopped,
+		set.Enabled, set.Disabled, set.Bullet, set.Arrow, set.OK, set.Warn,
+		set.Err, set.Info, set.Core, set.System, set.Rocket, set.Globe,
+		set.Account, set.Subscribe, set.Link, set.QR, set.Tool, set.Speed,
+		set.Refresh, set.Trash, set.Download}
+	for _, g := range glyphs {
+		for _, r := range g {
+			if (r >= 'a' && r <= 'z') || (r >= 'A' && r <= 'Z') {
+				t.Errorf("ascii glyph %q is a letter", g)
+			}
+		}
+	}
+}
+
+func TestDetectEnvTerminals(t *testing.T) {
+	env := func(m map[string]string) func(string) string {
+		return func(k string) string { return m[k] }
+	}
+	cases := []struct {
+		name string
+		vars map[string]string
+		want string
+	}{
+		{"ttyd xterm", map[string]string{"TERM": "xterm-256color"}, "symbols"},
+		{"ttyd NO_COLOR", map[string]string{"TERM": "xterm", "NO_COLOR": "1"}, "symbols"},
+		{"dumb", map[string]string{"TERM": "dumb"}, "ascii"},
+		{"C locale", map[string]string{"TERM": "xterm", "LANG": "C"}, "ascii"},
+		{"utf8 locale", map[string]string{"TERM": "xterm", "LANG": "zh_CN.UTF-8"}, "symbols"},
+		{"explicit ascii", map[string]string{"TERM": "xterm-256color", "SETUP_WIZARD_ICONS": "ascii"}, "ascii"},
+		{"explicit symbols on dumb", map[string]string{"TERM": "dumb", "SETUP_WIZARD_ICONS": "symbols"}, "symbols"},
+	}
+	for _, c := range cases {
+		if got := DetectEnv(env(c.vars)).ID; got != c.want {
+			t.Errorf("%s: got %q want %q", c.name, got, c.want)
+		}
+	}
+}

@@ -5,6 +5,7 @@ package theme
 import (
 	"fmt"
 	"image/color"
+	"math"
 	"testing"
 )
 
@@ -102,6 +103,36 @@ func TestStyleCarriesSkinIdentity(t *testing.T) {
 		}
 		if got := s.Style(false); got.ID != s.ID || got.Dark {
 			t.Errorf("%s light style lost its identity: %+v", s.ID, got)
+		}
+	}
+}
+
+// TestSelectedRowContrast is the ttyd screenshot regression: the
+// selected menu row must stay readable in every skin and background.
+func TestSelectedRowContrast(t *testing.T) {
+	luminance := func(c color.Color) float64 {
+		r, g, b, _ := c.RGBA()
+		lin := func(v uint32) float64 {
+			f := float64(v) / 65535
+			if f <= 0.03928 {
+				return f / 12.92
+			}
+			return math.Pow((f+0.055)/1.055, 2.4)
+		}
+		return 0.2126*lin(r) + 0.7152*lin(g) + 0.0722*lin(b)
+	}
+	for _, s := range Skins() {
+		for _, tc := range []struct {
+			name string
+			pal  Palette
+		}{{"dark", s.Dark}, {"light", s.Light}} {
+			hi, lo := luminance(tc.pal.SelFg), luminance(tc.pal.SelBg)
+			if hi < lo {
+				hi, lo = lo, hi
+			}
+			if ratio := (hi + 0.05) / (lo + 0.05); ratio < 4.5 {
+				t.Errorf("%s/%s selected contrast %.2f < 4.5", s.ID, tc.name, ratio)
+			}
 		}
 	}
 }

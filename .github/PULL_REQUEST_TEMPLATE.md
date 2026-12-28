@@ -25,7 +25,7 @@
 
 - [ ] Configuration changes go through `uci`, not direct `/etc/config/*` edits
 - [ ] Anything that can cut connectivity goes through
-      `backup_network` + `apply_network` (120-second rollback stays armed),
+      `backup_network` + `apply_network` (90-second rollback stays armed),
       and the rollback path was exercised or is unchanged
 - [ ] All input is validated before the first `uci` write
 - [ ] Downloads remain checksum-verified; self-update still requires SHA-256

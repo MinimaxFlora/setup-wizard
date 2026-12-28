@@ -79,9 +79,10 @@ func (p Palette) Value(s string) string {
 	return lipgloss.NewStyle().Foreground(p.Text).Render(s)
 }
 
-// SelectedRow paints one full menu row as the selection cursor. It spans the
-// whole row, label and trailing description included, so the highlight is not
-// limited to the label column.
+// SelectedRow paints one menu row as the selection cursor. The fill is the
+// palette's deep SelBg with near-white SelFg in dark skins (pale fill, dark
+// ink in light skins): a bright saturated bar would swallow the text on
+// terminals that downgrade truecolor, such as LuCI's ttyd.
 func (p Palette) SelectedRow(s string) string {
 	return lipgloss.NewStyle().Bold(true).Foreground(p.SelFg).Background(p.SelBg).Render(s)
 }

@@ -38,7 +38,7 @@ func (t *tx) addList(key, value string) {
 // ApplyNetwork validates everything, backs up, stages all uci writes,
 // commits, arms the detached rollback watcher, then restarts services.
 // Any failure before commit reverts the staged delta; any failure after
-// commit leaves the 120-second rollback armed.
+// commit leaves the 90-second rollback armed.
 func (s *Service) ApplyNetwork(ctx context.Context, p domain.NetworkPlan) (string, error) {
 	sys := s.Sys
 	if err := p.Validate(); err != nil {
@@ -119,9 +119,9 @@ func (s *Service) ApplyNetwork(ctx context.Context, p domain.NetworkPlan) (strin
 		return "", fmt.Errorf("%v；已恢复原配置", err)
 	}
 	if err := s.restartServices(ctx); err != nil {
-		return "", fmt.Errorf("%w（120 秒内未确认将自动回滚）", err)
+		return "", fmt.Errorf("%w（90 秒内未确认将自动回滚）", err)
 	}
-	return "网络已应用\n\n若 120 秒内未确认保留，将自动回滚。\n重连后运行 `zerowrt keep` 确认保留。", nil
+	return "网络已立即生效。\n\n安全网：90 秒内确认保留则保留新配置；未确认将自动恢复旧配置，防止改错失联。\n若连接已断开，请用新地址重连后运行 `zerowrt keep`，或在向导顶部提示中确认。", nil
 }
 
 // applyMainRouter writes the shared DHCP/PPPoE state, clearing every
@@ -130,12 +130,21 @@ func (s *Service) applyMainRouter(t *tx, p domain.NetworkPlan, lanZone, wanZone 
 	t.set("network.wan.device", p.WANPort)
 	t.del("network.lan.gateway")
 	t.del("network.lan.dns")
+	t.del("network.lan.defaultroute")
+	t.set("network.lan.ip6assign", "60")
+	t.del("dhcp.lan.dhcp_option")
+	t.del("network.wan.dns")
+	t.del("network.wan.peerdns")
 	// Restore LAN DHCP service that bypass mode switched off.
 	t.del("dhcp.lan.ignore")
 	t.set("dhcp.lan.dhcpv4", "server")
 	t.set("dhcp.lan.dhcpv6", "server")
 	t.set("dhcp.lan.ra", "server")
 	t.del("dhcp.lan.ndp")
+	// Keep the DHCP pool inside the (possibly new) LAN subnet.
+	start, limit := domain.DHCPPool(p.Prefix)
+	t.set("dhcp.lan.start", fmt.Sprint(start))
+	t.set("dhcp.lan.limit", fmt.Sprint(limit))
 	// NAT belongs on the outgoing (wan) zone in main-router mode.
 	t.set("firewall."+lanZone+".masq", "0")
 	t.set("firewall."+wanZone+".masq", "1")
@@ -189,6 +198,9 @@ func (s *Service) applyBypass(t *tx, p domain.NetworkPlan, lanZone string) {
 		t.del("dhcp.lan.dhcp_option")
 		t.addList("dhcp.lan.dhcp_option", "3,"+p.LANIP)
 		t.addList("dhcp.lan.dhcp_option", "6,"+p.LANIP)
+		start, limit := domain.DHCPPool(p.Prefix)
+		t.set("dhcp.lan.start", fmt.Sprint(start))
+		t.set("dhcp.lan.limit", fmt.Sprint(limit))
 	} else {
 		t.set("dhcp.lan.ignore", "1")
 		t.set("dhcp.lan.dhcpv4", "disabled")
@@ -244,4 +256,91 @@ func (s *Service) ToggleIPv6(ctx context.Context, enable bool) (string, error) {
 		return "IPv6 已开启", nil
 	}
 	return "IPv6 已关闭", nil
+}
+
+// ApplyPortBinding rebinds which physical port is WAN (the rest join the
+// br-lan bridge), or makes every port LAN when wanPort is "none". It is
+// the standalone port screen's transaction: validate first, stage, commit
+// and restart immediately, with the same 90-second safety net as the
+// network guide because a wrong binding severs the current connection.
+func (s *Service) ApplyPortBinding(ctx context.Context, wanPort string) (string, error) {
+	sys := s.Sys
+	ports := sys.Ports()
+	if len(ports) == 0 {
+		return "", fmt.Errorf("未检测到物理网口")
+	}
+	if wanPort != "none" {
+		found := false
+		for _, p := range ports {
+			if p == wanPort {
+				found = true
+			}
+		}
+		if !found {
+			return "", fmt.Errorf("网口 %s 不存在（现有网口: %v）", wanPort, ports)
+		}
+		if len(ports) < 2 {
+			return "", fmt.Errorf("只有一个网口 %s，必须保留为 LAN（单网口请用旁路由模式）", ports[0])
+		}
+	}
+	netShow, err := sys.UCIShow(ctx, "network")
+	if err != nil {
+		return "", err
+	}
+	bridge := system.SectionByName(netShow, "network", "device", "br-lan")
+	if bridge == "" {
+		return "", fmt.Errorf("未找到 br-lan 桥设备，无法安全绑定网口，已中止")
+	}
+	if system.HasBridgeVLAN(netShow) {
+		return "", fmt.Errorf("检测到 bridge-vlan 配置，网口绑定暂不支持该拓扑，已中止（请在 LuCI 中调整）")
+	}
+
+	gen := newGeneration()
+	if err := s.backupNetwork(gen); err != nil {
+		return "", err
+	}
+	t := &tx{svc: s, ctx: ctx}
+	t.del("network." + bridge + ".ports")
+	for _, port := range ports {
+		if wanPort == "none" || port != wanPort {
+			t.addList("network."+bridge+".ports", port)
+		}
+	}
+	t.set("network.lan.device", "br-lan")
+	if wanPort == "none" {
+		t.set("network.wan.proto", "none")
+		t.del("network.wan.device")
+		t.set("network.wan6.proto", "none")
+		t.del("network.wan6.device")
+	} else {
+		t.set("network.wan.device", wanPort)
+		// Restoring a WAN port after bypass/all-LAN brings DHCP back;
+		// an existing pppoe/dhcp choice is left untouched.
+		if proto := sys.WANProto(ctx); proto == "" || proto == "none" {
+			t.set("network.wan.proto", "dhcp")
+			t.set("network.wan6.proto", "dhcpv6")
+			t.set("network.wan6.device", "@wan")
+		}
+	}
+	if t.err != nil {
+		sys.UCIRevert(ctx, configFiles...)
+		return "", fmt.Errorf("写入网口绑定失败，已撤销暂存修改: %w", t.err)
+	}
+	if err := sys.UCICommit(ctx, configFiles...); err != nil {
+		sys.UCIRevert(ctx, configFiles...)
+		return "", fmt.Errorf("提交网口绑定失败: %w", err)
+	}
+	if err := s.armRollback(gen); err != nil {
+		if rerr := s.restoreBackup(gen); rerr != nil {
+			return "", fmt.Errorf("%v；且恢复备份失败: %w", err, rerr)
+		}
+		return "", fmt.Errorf("%v；已恢复原配置", err)
+	}
+	if err := s.restartServices(ctx); err != nil {
+		return "", fmt.Errorf("%w（90 秒内未确认将自动恢复旧配置）", err)
+	}
+	if wanPort == "none" {
+		return "网口绑定已立即生效：全部网口为 LAN，无 WAN。\n\n安全网：90 秒内确认保留；未确认将自动恢复旧配置，防止改错失联。", nil
+	}
+	return fmt.Sprintf("网口绑定已立即生效：%s 为 WAN，其余为 LAN。\n\n安全网：90 秒内确认保留；未确认将自动恢复旧配置，防止改错失联。", wanPort), nil
 }

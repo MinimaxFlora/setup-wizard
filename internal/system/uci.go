@@ -115,15 +115,7 @@ func (s *System) MirrorID(ctx context.Context) string {
 }
 
 func (s *System) SetMirrorID(ctx context.Context, id string) error {
-	if err := s.UCISet(ctx, "zerowrt.settings", "settings"); err != nil {
-		return fmt.Errorf("保存加速源失败: %w", err)
-	}
-	if err := s.UCISet(ctx, "zerowrt.settings.mirror", id); err != nil {
-		s.UCIRevert(ctx, "zerowrt")
-		return fmt.Errorf("保存加速源失败: %w", err)
-	}
-	if err := s.UCICommit(ctx, "zerowrt"); err != nil {
-		s.UCIRevert(ctx, "zerowrt")
+	if err := s.SaveSettings(ctx, map[string]string{"mirror": id}); err != nil {
 		return fmt.Errorf("保存加速源失败: %w", err)
 	}
 	return nil

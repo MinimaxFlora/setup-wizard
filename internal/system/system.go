@@ -11,7 +11,7 @@ import (
 )
 
 const (
-	Version = "2.1.0"
+	Version = "2.1.1"
 	Repo    = "MinimaxFlora/setup-wizard"
 )
 
@@ -63,6 +63,11 @@ func (s *System) RollbackDir() string { return filepath.Join(s.StateDir, "rollba
 // KeepFile records the generation the user confirmed; its content is the
 // generation ID, so a stale keep can never cancel a newer rollback.
 func (s *System) KeepFile() string { return filepath.Join(s.StateDir, "keep-network") }
+
+// LastBackupDir is the persistent copy of the network configuration
+// from before the most recent change, for one-tap restore. It lives
+// under /etc so it survives reboots; files are 0600 (PPPoE password).
+func (s *System) LastBackupDir() string { return s.Path("/etc/zerowrt-wizard/last-network") }
 
 // CurrentGenFile records the newest armed rollback generation.
 func (s *System) CurrentGenFile() string { return filepath.Join(s.StateDir, "rollback-current") }

@@ -63,16 +63,22 @@ The main menu has six entries: **Basic settings**, **Network settings**,
 - **Speed test** — uses the Ookla binary from `luci-app-netspeedtest` when
   present.
 
-Network changes are protected by a **120-second automatic rollback**: the
-`network`, `dhcp`, and `firewall` configs are backed up before applying
-(backups are mode `0600`), and if you do not confirm the new configuration
-in time — in the wizard or with `zerowrt keep` after reconnecting — the
-previous configuration is restored and the services are restarted. The
-rollback watcher is an independent detached (`setsid`) background process,
-so it still fires after the wizard exits or the SSH session drops; repeated
-applies are told apart by generation, so a stale confirmation can never
-cancel a newer rollback. A dropped SSH session therefore cannot lock you
-out permanently.
+Everything applies **immediately** — there is no waiting timer on ordinary
+settings (acceleration source, appearance, IPv6, plugins). Only the three
+change classes that can sever your current ttyd/SSH session — LAN IP, port
+binding, and main/side-router mode — carry a narrow safety net, the same
+idea as LuCI's apply rollback: the change goes live at once, and if you do
+not confirm within 90 seconds (in the wizard, or with `zerowrt keep` after
+reconnecting at the new address) the previous `network`/`dhcp`/`firewall`
+configuration is restored so a typo cannot lock you out of a headless
+router. The confirm entry only appears while such a change is pending;
+there is no resident menu item. Before every network change the previous
+configuration is also kept as the restorable "last configuration"
+(**Restore last configuration**), and **Restore default network
+configuration** returns LAN to `10.0.0.1/24`, default port binding, and
+WAN DHCP without a factory reset. **Port binding** is its own menu entry:
+every physical port is listed with its current LAN/WAN role and link
+state; pick the WAN port and the rest become LAN, or make all ports LAN.
 
 ### Plugin market
 
@@ -113,7 +119,7 @@ replaced atomically.
 Four skins — `jade` (default), `aurora`, `ember`, and `graphite` — with
 dark/light following the terminal, and two icon sets, `symbols` and
 `ascii`. Switch skin, dark/light, and icons from the Appearance menu, or
-set them at launch with flags and environment variables (see Usage).
+set them at launch with flags and environment variables (see Usage). Press `d` anywhere in a menu to flip dark/light; skin, dark/light, and icon choices persist in the `zerowrt` UCI config.
 
 ## Requirements
 
@@ -177,7 +183,7 @@ and exits.
 
 > [!WARNING]
 > Applying LAN, port, or WAN changes interrupts your connection. Reconnect
-> at the new address and confirm within 120 seconds, or the wizard rolls the
+> at the new address and confirm within 90 seconds, or the wizard rolls the
 > network configuration back automatically.
 
 ## Development

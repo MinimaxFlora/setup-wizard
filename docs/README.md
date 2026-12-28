@@ -7,7 +7,7 @@ READMEs at the repository root, starting with [../README.md](../README.md).
 ## Contents
 
 - [design.md](design.md) — architecture of the Go wizard, the
-  `uci` changes behind every menu entry, the 120-second network rollback,
+  `uci` changes behind every menu entry, the 90-second network rollback,
   feed restore, plugin installation, and the firmware/script update
   mechanisms.
 

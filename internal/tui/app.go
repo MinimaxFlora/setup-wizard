@@ -23,6 +23,8 @@ import (
 
 type statusMsg system.Status
 
+type toastMsg string
+
 // Options carries the appearance choices from flags and environment.
 type Options struct {
 	SkinID string
@@ -59,32 +61,63 @@ type guideState struct {
 }
 
 func New(sys *system.System, svc *features.Service, opts Options) *App {
+	// Persisted appearance/mirror choices; flags and environment win.
+	saved := sys.LoadSettings(context.Background())
 	skin := theme.DefaultSkin()
-	if id := firstNonEmpty(opts.SkinID, os.Getenv("SETUP_WIZARD_SKIN")); id != "" {
-		if s, ok := theme.SkinByID(id); ok {
-			skin = s
+	if id := firstNonEmpty(opts.SkinID, os.Getenv("SETUP_WIZARD_SKIN"), saved.Skin); id != "" {
+		if sk, ok := theme.SkinByID(id); ok {
+			skin = sk
 		}
 	}
 	dark, auto := true, true
-	switch strings.ToLower(firstNonEmpty(opts.Theme, os.Getenv("SETUP_WIZARD_THEME"))) {
+	switch strings.ToLower(firstNonEmpty(opts.Theme, os.Getenv("SETUP_WIZARD_THEME"), saved.Theme)) {
 	case "light":
 		dark, auto = false, false
 	case "dark":
 		dark, auto = true, false
 	}
 	ic := icons.Detect()
-	switch strings.ToLower(firstNonEmpty(opts.Icons, os.Getenv("SETUP_WIZARD_ICONS"))) {
+	switch strings.ToLower(firstNonEmpty(opts.Icons, os.Getenv("SETUP_WIZARD_ICONS"), saved.Icons)) {
 	case "ascii", "plain", "none", "off":
 		ic = icons.ASCII()
 	case "symbols":
 		ic = icons.Symbols()
 	}
-	if _, noColor := os.LookupEnv("NO_COLOR"); noColor {
-		ic = icons.ASCII()
-	}
+	// NO_COLOR only disables colour; it must not downgrade glyphs to
+	// ASCII letters (ttyd sets it while rendering Unicode fine).
 	a := &App{sys: sys, svc: svc, skin: skin, dark: dark, auto: auto, ic: ic}
 	a.stack = []*menu{a.rootMenu()}
 	return a
+}
+
+// persistAppearance saves skin/theme/icons so the next launch restores
+// them; failure is a toast, never a blocker for the live switch.
+func (a *App) persistAppearance() tea.Cmd {
+	themeName := "dark"
+	if !a.dark {
+		themeName = "light"
+	}
+	kv := map[string]string{"skin": a.skin.ID, "theme": themeName, "icons": a.ic.ID}
+	sys := a.sys
+	return func() tea.Msg {
+		if err := sys.SaveSettings(context.Background(), kv); err != nil {
+			return toastMsg("外观保存失败: " + err.Error())
+		}
+		return toastMsg("")
+	}
+}
+
+// toggleDark flips dark/light live and persists it; bound to the d key
+// shown in the footer hints and to the appearance menu entry.
+func (a *App) toggleDark() tea.Cmd {
+	a.dark = !a.dark
+	a.auto = false
+	if a.dark {
+		a.toast = "已切换为深色"
+	} else {
+		a.toast = "已切换为浅色"
+	}
+	return a.persistAppearance()
 }
 
 func firstNonEmpty(vals ...string) string {
@@ -159,6 +192,11 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		a.status = system.Status(msg)
 		a.ready = true
 		return a, nil
+	case toastMsg:
+		if msg != "" {
+			a.toast = string(msg)
+		}
+		return a, nil
 	case spinner.TickMsg:
 		if a.task != nil && !a.task.done {
 			var cmd tea.Cmd
@@ -209,6 +247,8 @@ func (a *App) handleKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 
 	m := a.stack[len(a.stack)-1]
 	switch key {
+	case "d":
+		return a, a.toggleDark()
 	case "q":
 		return a, tea.Quit
 	case "esc":

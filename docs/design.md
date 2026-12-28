@@ -13,7 +13,7 @@ packaged by the OpenWrt `Makefile` in this repository as `setup-wizard`
 (dependencies `ca-bundle`; build deps `golang1.27/host`, vendored modules).
 The package installs it as `/usr/bin/zerowrt` with a `/usr/bin/ZeroWrt`
 symlink, so both spellings start the same program. The current version is
-2.1.0.
+2.1.1.
 
 Since 2.1.0 the UI is built from the UI components and styling of EasySB,
 another project by the same author (MinimaxFlora); the adapted files carry
@@ -69,7 +69,12 @@ never blocks.
 Four skins — `jade` (default), `aurora`, `ember`, `graphite` — each with
 dark and light palettes; by default dark/light follows the terminal. Two
 icon sets: `symbols` (default) and `ascii` for terminals without the
-glyphs. The Appearance menu switches skin, dark/light, and icons live.
+glyphs. The Appearance menu switches skin, dark/light, and icons live;
+`d` flips dark/light from any menu (shown in the footer hints), and the
+choices persist in the `zerowrt` UCI config alongside the acceleration
+source. Icon detection treats xterm-family terminals (including LuCI
+ttyd) as Symbols; `NO_COLOR` disables colour only and never downgrades
+glyphs, and the ASCII fallback uses punctuation symbols, never letters.
 At launch they can be set with flags `--skin`, `--theme`, `--icons` or the
 environment variables `SETUP_WIZARD_SKIN`, `SETUP_WIZARD_THEME`,
 `SETUP_WIZARD_ICONS`; `NO_COLOR` disables colors. Flags win over the
@@ -110,7 +115,7 @@ is what makes the program testable off-device:
 | `ZW_ROOT` | *(empty)* | Prefix for `/etc/...` paths |
 | `ZW_STATE_DIR` | `/tmp/zerowrt-wizard` | Rollback backups, keep-file, task logs |
 | `ZW_NO_ROLLBACK` | *(unset)* | Disable arming the rollback watcher (tests) |
-| `ZW_ROLLBACK_SECONDS` | `120` | Rollback delay in seconds (tests) |
+| `ZW_ROLLBACK_SECONDS` | `90` | Rollback delay in seconds (tests) |
 | `SETUP_WIZARD_SKIN` | `jade` | Skin: `jade`/`aurora`/`ember`/`graphite` |
 | `SETUP_WIZARD_THEME` | *(follow terminal)* | `dark` or `light` |
 | `SETUP_WIZARD_ICONS` | `symbols` | Icon set: `symbols` or `ascii` |
@@ -243,8 +248,25 @@ management path.
 
 ## Network rollback
 
-The rollback is the safety core of the wizard. Sequence for every
-rollback-protected change:
+Maintainer decision: everything applies immediately and ordinary
+settings have no timer. The rollback is only a narrow safety net for
+the changes that can sever the current ttyd/SSH session (LAN IP, port
+binding, main/side-router mode, network restores), modelled on LuCI's
+90-second apply rollback: live at once, confirm within 90 seconds or
+the old configuration returns, so a typo cannot lock the user out of a
+headless router. The confirm entry appears only while a change is
+pending (post-apply page, wizard top banner, network menu), never as a
+resident item. Port binding is a standalone menu entry listing every
+physical port with its role and link state (exclusive assignment,
+all-LAN explicit), following iStoreOS quickstart's separate interface
+page; the guide's side-router form pre-fills gateway/DNS and a `.2`
+LAN suggestion from the detected upstream, like quickstart's auto-fill,
+and the DHCP pool is recalculated for the LAN prefix. Before every
+network change the previous three configs are also snapshotted (0600)
+to `/etc/zerowrt-wizard/last-network/` for "restore last
+configuration"; "restore default network configuration" returns LAN
+10.0.0.1/24, default port binding, and WAN DHCP without a factory
+reset. Sequence for every rollback-protected change:
 
 1. The plan is fully validated (see above) before anything is written.
 2. A backup snapshots `/etc/config/network`, `dhcp`, and `firewall` into
@@ -259,7 +281,7 @@ rollback-protected change:
    process, then restarts the `network`, `dnsmasq`, and `firewall`
    services. If arming fails, the backup is restored immediately — an
    unprotected change is never left in place.
-5. The watcher sleeps 120 seconds (`ZW_ROLLBACK_SECONDS`), then exits
+5. The watcher sleeps 90 seconds (`ZW_ROLLBACK_SECONDS`), then exits
    silently if the keep-file records *its* generation; a superseded
    generation (a newer apply has armed since) also exits silently.
    Otherwise it restores its generation's three backup files, clears
@@ -377,7 +399,7 @@ Mocked tests prove the `uci` writes and control flow; they do not prove
 behavior on real hardware. Changes to network actions should additionally
 be exercised on a device (or at least a VM) before release, including the
 rollback path: apply a change, do not confirm, and watch the old
-configuration come back after 120 seconds.
+configuration come back after 90 seconds.
 
 ## Invariants
 

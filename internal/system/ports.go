@@ -2,11 +2,13 @@
 package system
 
 import (
+	"context"
 	"os"
 	"path/filepath"
 	"regexp"
 	"sort"
 	"strconv"
+	"strings"
 
 	"github.com/vishvananda/netlink"
 )
@@ -95,4 +97,58 @@ func (s *System) DefaultGateway() string {
 		}
 	}
 	return ""
+}
+
+// PortInfo is one physical port with its current role and link state,
+// for the standalone port-binding screen.
+type PortInfo struct {
+	Name string
+	Role string // "WAN" | "LAN" | "未分配"
+	Link string // "已连接" | "未连接" | "未知"
+}
+
+// PortInfos lists physical ports annotated with the role the current
+// network config gives them and their carrier state when readable.
+func (s *System) PortInfos(ctx context.Context) []PortInfo {
+	wan := s.UCIGet(ctx, "network.wan.device")
+	lan := map[string]bool{}
+	if show, err := s.UCIShow(ctx, "network"); err == nil {
+		if bridge := SectionByName(show, "network", "device", "br-lan"); bridge != "" {
+			for _, p := range strings.Fields(s.UCIGet(ctx, "network."+bridge+".ports")) {
+				lan[p] = true
+			}
+		}
+	}
+	var out []PortInfo
+	for _, name := range s.Ports() {
+		role := "未分配"
+		switch {
+		case name == wan:
+			role = "WAN"
+		case lan[name]:
+			role = "LAN"
+		}
+		out = append(out, PortInfo{Name: name, Role: role, Link: s.linkState(name)})
+	}
+	return out
+}
+
+func (s *System) linkState(name string) string {
+	if b, err := os.ReadFile(s.Path("/sys/class/net/" + name + "/carrier")); err == nil {
+		switch strings.TrimSpace(string(b)) {
+		case "1":
+			return "已连接"
+		case "0":
+			return "未连接"
+		}
+	}
+	if b, err := os.ReadFile(s.Path("/sys/class/net/" + name + "/operstate")); err == nil {
+		switch strings.TrimSpace(string(b)) {
+		case "up":
+			return "已连接"
+		case "down":
+			return "未连接"
+		}
+	}
+	return "未知"
 }

@@ -127,7 +127,7 @@ func jadeSkin() Skin {
 	return Skin{
 		ID:   "jade",
 		Name: "Jade",
-		Note: "rounded tinted cards, filled jade title bars, brass accents, roomiest",
+		Note: "圆角卡片 · 玉色标题栏",
 		Dark: Palette{
 			Primary:      lipgloss.Color("#34c59b"),
 			Accent:       lipgloss.Color("#d9a95c"),
@@ -141,7 +141,7 @@ func jadeSkin() Skin {
 			BorderStrong: lipgloss.Color("#356054"),
 			Surface:      lipgloss.Color("#0d1a16"),
 			SurfaceAlt:   lipgloss.Color("#12241f"),
-			SelBg:        lipgloss.Color("#1b3b32"),
+			SelBg:        lipgloss.Color("#0e2a22"),
 			SelFg:        lipgloss.Color("#f3fbf7"),
 			GradA:        lipgloss.Color("#34c59b"),
 			GradB:        lipgloss.Color("#d9a95c"),
@@ -182,7 +182,7 @@ func auroraSkin() Skin {
 	return Skin{
 		ID:   "aurora",
 		Name: "Aurora",
-		Note: "cool rounded cards, gradient titles, blue-to-violet accent",
+		Note: "圆角卡片 · 蓝紫渐变标题",
 		Dark: Palette{
 			Primary:      lipgloss.Color("#38bdf8"),
 			Accent:       lipgloss.Color("#6366f1"),
@@ -196,7 +196,7 @@ func auroraSkin() Skin {
 			BorderStrong: lipgloss.Color("#2c4a75"),
 			Surface:      lipgloss.Color("#0f1a2b"),
 			SurfaceAlt:   lipgloss.Color("#152238"),
-			SelBg:        lipgloss.Color("#1c3352"),
+			SelBg:        lipgloss.Color("#12263f"),
 			SelFg:        lipgloss.Color("#f8fbff"),
 			GradA:        lipgloss.Color("#38bdf8"),
 			GradB:        lipgloss.Color("#a78bfa"),
@@ -236,7 +236,7 @@ func emberSkin() Skin {
 	return Skin{
 		ID:   "ember",
 		Name: "Ember",
-		Note: "warm layered panels, double rules, orange-to-pink accent",
+		Note: "暖色面板 · 双线边框",
 		Dark: Palette{
 			Primary:      lipgloss.Color("#fb923c"),
 			Accent:       lipgloss.Color("#f472b6"),
@@ -250,7 +250,7 @@ func emberSkin() Skin {
 			BorderStrong: lipgloss.Color("#6b4a35"),
 			Surface:      lipgloss.Color("#221a15"),
 			SurfaceAlt:   lipgloss.Color("#2c231c"),
-			SelBg:        lipgloss.Color("#4a2f1f"),
+			SelBg:        lipgloss.Color("#38220f"),
 			SelFg:        lipgloss.Color("#fff6ee"),
 			GradA:        lipgloss.Color("#fb923c"),
 			GradB:        lipgloss.Color("#f472b6"),
@@ -290,7 +290,7 @@ func graphiteSkin() Skin {
 	return Skin{
 		ID:   "graphite",
 		Name: "Graphite",
-		Note: "flat monochrome, hairline rules, one teal accent, densest",
+		Note: "扁平无框 · 青色点缀",
 		Dark: Palette{
 			Primary:      lipgloss.Color("#2dd4bf"),
 			Accent:       lipgloss.Color("#22d3ee"),
@@ -304,7 +304,7 @@ func graphiteSkin() Skin {
 			BorderStrong: lipgloss.Color("#4b5563"),
 			Surface:      lipgloss.Color("#0d1117"),
 			SurfaceAlt:   lipgloss.Color("#161b22"),
-			SelBg:        lipgloss.Color("#21323a"),
+			SelBg:        lipgloss.Color("#16262e"),
 			SelFg:        lipgloss.Color("#eaf7f5"),
 			GradA:        lipgloss.Color("#2dd4bf"),
 			GradB:        lipgloss.Color("#22d3ee"),

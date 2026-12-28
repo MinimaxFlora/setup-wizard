@@ -53,13 +53,22 @@ behavior.
   Preserve license/security headers (including the EasySB attribution).
   Comment cleanups never change logic.
 - Configuration changes go through `uci`, never by editing `/etc/config/*`
-  directly (the rollback watcher restoring its own backups is the sole
-  exception).
-- Any change that can cut the user's connection must go through the
+  directly (the rollback watcher / restore-last putting back whole backup
+  files is the sole exception, because `uci` cannot replace a package
+  wholesale without leaving residue).
+- Maintainer decision: everything applies immediately; ordinary settings
+  (mirror, appearance, IPv6, plugins) have no timer at all. Only changes
+  that can cut the current ttyd/SSH connection — LAN IP, port binding,
+  main/side-router mode, and the two network restores — go through the
   network backup + detached (`setsid`) rollback watcher
-  (`rollback-watch <generation>`) so the 120-second rollback stays armed
-  even if the wizard exits or SSH drops; validate all input before the
-  first `uci` write, and revert staged writes on failure.
+  (`rollback-watch <generation>`) as a narrow 90-second safety net, the
+  same idea as LuCI's apply rollback: live at once, confirm within
+  90 seconds or the old config returns, so a typo cannot lock the user
+  out of a headless router. The confirm entry exists only while a change
+  is pending, never as a resident menu item. Validate all input before
+  the first `uci` write, and revert staged writes on failure. Before
+  every network change, snapshot the three configs (0600) into the
+  persistent last-configuration slot for one-tap restore.
 - Preserve these invariants unless the task explicitly changes them:
   LAN addresses in CIDR list form (`add_list network.lan.ipaddr=<ip>/<prefix>`);
   PPPoE writes an explicit `wan6` on `@wan`; feed restore stays idempotent

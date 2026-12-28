@@ -15,6 +15,7 @@ import (
 
 	"github.com/MinimaxFlora/setup-wizard/internal/features"
 	"github.com/MinimaxFlora/setup-wizard/internal/system"
+	"github.com/MinimaxFlora/setup-wizard/internal/theme"
 )
 
 var ansi = regexp.MustCompile("\x1b\\[[0-9;]*m")
@@ -95,5 +96,63 @@ func TestFormValidationKeepsOpen(t *testing.T) {
 	a.Update(tea.KeyPressMsg(tea.Key{Code: tea.KeyEnter}))
 	if a.form == nil || a.form.err == "" {
 		t.Fatal("mismatched passwords must keep the form open with an error")
+	}
+}
+
+func TestNetworkMenuHasNoResidentKeepItem(t *testing.T) {
+	a := testApp(t)
+	m := a.networkMenu()
+	for _, it := range m.items {
+		if strings.Contains(it.label, "确认保留") {
+			t.Fatal("keep entry must not be resident without a pending change")
+		}
+	}
+	found := map[string]bool{}
+	for _, it := range m.items {
+		found[it.label] = true
+	}
+	for _, want := range []string{"网络向导", "网口绑定", "恢复默认网络配置"} {
+		if !found[want] {
+			t.Errorf("network menu missing %q", want)
+		}
+	}
+}
+
+func TestAppearanceMenuBottomItemsReadable(t *testing.T) {
+	for _, skin := range []string{"jade", "graphite"} {
+		a := testApp(t)
+		if s, ok := theme.SkinByID(skin); ok {
+			a.skin = s
+		}
+		a.status = system.Status{Firmware: "25.12.7", LANNet: "10.0.0.1/24", WANProto: "dhcp", Arch: "x86_64"}
+		a.ready = true
+		a.stack = append(a.stack, a.appearanceMenu())
+		top := a.stack[len(a.stack)-1]
+		for _, idx := range []int{len(top.items) - 2, len(top.items) - 1} {
+			top.index = idx
+			frame := ansi.ReplaceAllString(a.Snapshot(100, 36), "")
+			if !strings.Contains(frame, "深色 / 浅色切换") ||
+				!strings.Contains(frame, "图标 Symbols / ASCII 切换") {
+				t.Fatalf("%s idx %d: bottom items missing:\n%s", skin, idx, frame)
+			}
+			for _, line := range strings.Split(a.Snapshot(100, 36), "\n") {
+				if w := lipgloss.Width(line); w > 100 {
+					t.Fatalf("%s idx %d: line overflows: %d", skin, idx, w)
+				}
+			}
+		}
+	}
+}
+
+func TestDarkToggleKeyAndHints(t *testing.T) {
+	a := testApp(t)
+	a.Update(tea.WindowSizeMsg{Width: 100, Height: 36})
+	before := a.dark
+	a.Update(tea.KeyPressMsg(tea.Key{Code: 'd', Text: "d"}))
+	if a.dark == before {
+		t.Fatal("d must toggle dark/light")
+	}
+	if !strings.Contains(ansi.ReplaceAllString(a.hints(), ""), "d 深浅切换") {
+		t.Fatalf("hints must advertise d: %q", a.hints())
 	}
 }

@@ -308,3 +308,104 @@ func TestPluginAssetForArch(t *testing.T) {
 		t.Fatalf("noarch asset = %q, %v", got, err)
 	}
 }
+
+func TestRestoreDefaultNetworkWrites(t *testing.T) {
+	svc, rec, _ := testService(t)
+	out, err := svc.RestoreDefaultNetwork(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(out, "90 秒") {
+		t.Errorf("output must explain the safety net: %q", out)
+	}
+	for _, want := range []string{
+		"add_list network.lan.ipaddr=10.0.0.1/24",
+		"set network.wan.device=eth1",
+		"set network.wan.proto=dhcp",
+		"delete network.wan.username",
+		"delete network.wan.password",
+		"delete network.lan.gateway",
+		"delete network.lan.dns",
+		"delete dhcp.lan.dhcp_option",
+		"set dhcp.lan.dhcpv4=server",
+		"set dhcp.lan.dhcpv6=server",
+		"set dhcp.lan.ra=server",
+		"set dhcp.lan.start=100",
+		"set dhcp.lan.limit=150",
+		"set firewall.@zone[0].masq=0",
+		"set firewall.@zone[1].masq=1",
+		"commit network",
+	} {
+		if !rec.has(want) {
+			t.Errorf("missing call %q in %v", want, rec.calls)
+		}
+	}
+	if !svc.HasLastBackup() {
+		t.Error("applying must leave a restorable last configuration")
+	}
+	for _, f := range []string{"network", "dhcp", "firewall"} {
+		info, err := os.Stat(filepath.Join(svc.Sys.LastBackupDir(), f))
+		if err != nil || info.Mode().Perm() != 0o600 {
+			t.Errorf("last backup %s perms = %v, %v", f, info, err)
+		}
+	}
+}
+
+func TestRestoreLastSwapsAndArmsSafetyNet(t *testing.T) {
+	svc, rec, root := testService(t)
+	plan := domain.NetworkPlan{Mode: domain.ModeDHCP, WANPort: "eth1", LANIP: "10.0.0.1", Prefix: 24}
+	if _, err := svc.ApplyNetwork(context.Background(), plan); err != nil {
+		t.Fatal(err)
+	}
+	mustWrite(t, filepath.Join(root, "etc/config/network"), "broken\n")
+	rec.calls = nil
+	out, err := svc.RestoreLast(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(out, "90 秒") {
+		t.Errorf("output must explain the safety net: %q", out)
+	}
+	if b, _ := os.ReadFile(filepath.Join(root, "etc/config/network")); string(b) != "config x\n" {
+		t.Fatalf("last config not restored: %q", b)
+	}
+	// The pre-restore state is now the last configuration (undoable).
+	if b, _ := os.ReadFile(filepath.Join(svc.Sys.LastBackupDir(), "network")); string(b) != "broken\n" {
+		t.Fatalf("last backup not swapped: %q", b)
+	}
+	if remaining, pending := svc.PendingRollback(); !pending || remaining <= 0 || remaining > 90 {
+		t.Fatalf("pending = %v remaining = %d", pending, remaining)
+	}
+	if _, err := svc.KeepNetwork(); err != nil {
+		t.Fatal(err)
+	}
+	if _, pending := svc.PendingRollback(); pending {
+		t.Fatal("confirmed change must not stay pending")
+	}
+}
+
+func TestDefaultWANPort(t *testing.T) {
+	cases := map[string][]string{
+		"wan":  {"lan1", "lan2", "wan"},
+		"eth1": {"eth0", "eth1"},
+		"":     {"eth0"},
+	}
+	for want, ports := range cases {
+		if got := DefaultWANPort(ports); got != want {
+			t.Errorf("DefaultWANPort(%v) = %q, want %q", ports, got, want)
+		}
+	}
+}
+
+func TestPortBindingAllLANAndSinglePort(t *testing.T) {
+	svc, rec, _ := testService(t)
+	if _, err := svc.ApplyPortBinding(context.Background(), "none"); err != nil {
+		t.Fatal(err)
+	}
+	if !rec.has("add_list network.@device[0].ports=eth1") || !rec.has("set network.wan.proto=none") {
+		t.Errorf("all-LAN binding wrong: %v", rec.calls)
+	}
+	if _, err := svc.ApplyPortBinding(context.Background(), "eth9"); err == nil {
+		t.Fatal("nonexistent port must be refused")
+	}
+}

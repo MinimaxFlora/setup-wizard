@@ -45,7 +45,7 @@ That makes the following properties part of the security boundary:
 - **Plugin downloads are verified when upstream ships a checksum**, and are
   fetched over HTTPS from the upstream project's GitHub releases or from the
   signed ZeroWrt package feeds.
-- **Network changes roll back automatically** after 120 seconds unless the
+- **Network changes roll back automatically** after 90 seconds unless the
   user confirms them, so a bad change cannot permanently lock the owner out.
 - **Passwords are never echoed** while typing, and the wizard never prints
   stored credentials back to the terminal or into logs.
