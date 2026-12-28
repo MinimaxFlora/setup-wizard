@@ -13,9 +13,11 @@ packaged by the OpenWrt `Makefile` in this repository as `setup-wizard`
 (dependencies `ca-bundle`; build deps `golang1.27/host`, vendored modules).
 The package installs it as `/usr/bin/zerowrt` with a `/usr/bin/ZeroWrt`
 symlink, so both spellings start the same program. The current version is
-2.1.2.
+1.0.0, the first release; fixes are published by re-releasing the same
+v1.0.0 tag rather than stacking new tags (see
+[docs/standards.md](standards.md)).
 
-Since 2.1.0 the UI is built from the UI components and styling of EasySB,
+The UI is built from the UI components and styling of EasySB,
 another project by the same author (MinimaxFlora); the adapted files carry
 an attribution header (`Adapted from EasySB ..., same author`). The former
 Catppuccin palette, Huh forms, and Glamour rendering are gone, and the
@@ -303,8 +305,8 @@ Restoring feeds rebuilds `/etc/apk/repositories.d/distfeeds.list`:
 ## Plugin market
 
 The market offers AdGuardHome, OpenClash, Nikki, PassWall, PassWall2, and
-Advanced uninstall. (OpenBox was removed in 2.1.0: it is closed-source and
-no longer distributed.) Every plugin follows the same flow:
+Advanced uninstall. (OpenBox is not offered: it is closed-source and
+not distributed.) Every plugin follows the same flow:
 
 1. Download `<asset>.run` and `<asset>.run.sha256` from this repository's
    fixed `package` release, through the selected acceleration source.

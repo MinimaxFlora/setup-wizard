@@ -348,3 +348,30 @@ func TestPortBindingAllLANAndSinglePort(t *testing.T) {
 		t.Fatal("nonexistent port must be refused")
 	}
 }
+
+// TestDiagnosticsRedacted pins the feedback report: it carries version,
+// firmware, network mode and plugin state, writes the tmp file, and can
+// never contain secrets because none are ever read.
+func TestDiagnosticsRedacted(t *testing.T) {
+	svc, rec, root := testService(t)
+	rec.gets["network.lan.ipaddr"] = "10.0.0.1/24"
+	rec.gets["network.wan.proto"] = "pppoe"
+	rec.gets["network.wan.device"] = "eth1"
+	rec.gets["network.wan.password"] = "should-never-appear"
+	out, err := svc.Diagnostics(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"v" + system.Version, "10.0.0.1/24", "pppoe", DiagnosticsPath} {
+		if !strings.Contains(out, want) {
+			t.Errorf("diagnostics missing %q:\n%s", want, out)
+		}
+	}
+	if strings.Contains(out, "should-never-appear") || rec.has("password") {
+		t.Errorf("diagnostics leaked or read a secret: %v", rec.calls)
+	}
+	data, err := os.ReadFile(filepath.Join(root, "tmp/zerowrt-diagnostics.txt"))
+	if err != nil || !strings.Contains(string(data), "诊断信息") {
+		t.Errorf("diagnostics file wrong: %v", err)
+	}
+}

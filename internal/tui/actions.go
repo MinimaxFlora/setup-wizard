@@ -26,6 +26,11 @@ func (a *App) basicMenu() *menu {
 				return a.svc.RestoreFeeds(ctx)
 			}, reportTask("恢复插件源"))
 		}},
+		{icon: "Info", label: "诊断信息", desc: "生成脱敏报告用于反馈问题", action: func(a *App) tea.Cmd {
+			return a.startTask("生成诊断信息", func(ctx context.Context) (string, error) {
+				return a.svc.Diagnostics(ctx)
+			}, reportTask("诊断信息"))
+		}},
 	}}
 }
 

@@ -10,7 +10,7 @@ first-run configuration of a ZeroWrt router, without opening LuCI. Run
 `zerowrt` (or `ZeroWrt`) in a terminal and configure the basics, the
 network, plugins, the download acceleration source, the wizard itself, and
 its appearance — every configuration change goes through `uci`. Version
-2.1.0 uses the UI components and styling of EasySB, a project by the same
+1.0.0 uses the UI components and styling of EasySB, a project by the same
 author (MinimaxFlora).
 
 ## Features
@@ -205,8 +205,10 @@ path, and the update flow. Contributions are welcome — read
 
 ## License
 
-[MIT](LICENSE) © MinimaxFlora. The UI code is adapted from EasySB, a
-project by the same author.
+[MIT](LICENSE) © MinimaxFlora. The UI code is adapted from EasySB,
+another project by the same author (MinimaxFlora), who authorizes its
+use here under this project's MIT license. Both projects are the
+maintainer's own; this is the maintainer's settled licensing decision.
 
 If this project helps you, consider supporting it on
 [Ko-fi](https://ko-fi.com/minimaxflora).

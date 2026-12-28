@@ -54,9 +54,14 @@ func TestMaskAndVersion(t *testing.T) {
 	if _, err := MaskToPrefix("255.0.255.0"); err == nil {
 		t.Fatal("non-contiguous mask should fail")
 	}
-	if CompareVersion("v2.1.0", "2.0.1") <= 0 || CompareVersion("2.0.1", "2.1.0") >= 0 ||
-		CompareVersion("v2.1.0", "2.1.0") != 0 {
+	if CompareVersion("v1.0.0", "0.9.0") <= 0 || CompareVersion("0.9.0", "1.0.0") >= 0 ||
+		CompareVersion("v1.0.0", "1.0.0") != 0 {
 		t.Fatal("version compare wrong")
+	}
+	// A pre-reset build must still update to the single v1.0.0 release.
+	if !UpdateAvailable("v1.0.0", "9.9.9") || UpdateAvailable("v1.0.0", "1.0.0") ||
+		UpdateAvailable("1.0.0", "v1.0.0") {
+		t.Fatal("update availability wrong")
 	}
 	if got := ParseDNS("223.5.5.5, 119.29.29.29;1.1.1.1"); len(got) != 3 {
 		t.Fatalf("ParseDNS = %v", got)

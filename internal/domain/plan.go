@@ -210,6 +210,14 @@ func ParseDNS(s string) []string {
 	return out
 }
 
+// UpdateAvailable reports whether the latest release differs from the
+// running version. The project re-releases a single v1.0.0 tag, so a
+// numeric "newer than" check would wrongly refuse devices still on a
+// pre-reset build; any different tag is the update to take.
+func UpdateAvailable(tag, current string) bool {
+	return strings.TrimPrefix(tag, "v") != strings.TrimPrefix(current, "v")
+}
+
 // CompareVersion compares dotted numeric versions: -1, 0 or 1.
 func CompareVersion(a, b string) int {
 	pa := strings.Split(strings.TrimPrefix(a, "v"), ".")

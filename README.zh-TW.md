@@ -8,7 +8,7 @@
 ZeroWrt 終端機設定精靈：一個互動式全螢幕 TUI，用於 ZeroWrt 路由器的
 首次設定，無需開啟 LuCI。在終端機執行 `zerowrt`（或 `ZeroWrt`），即可
 設定基本設定、網路、插件、下載加速來源、精靈本身與外觀——所有設定修改
-都透過 `uci` 完成。v2.1.0 起介面採用同作者（MinimaxFlora）另一專案
+都透過 `uci` 完成。v1.0.0 起介面採用同作者（MinimaxFlora）另一專案
 EasySB 的 UI 元件與樣式。
 
 ## 功能
@@ -176,7 +176,7 @@ CI 還會檢查 `Makefile` 的套件版本與程式碼中的版本一致。架�
 
 ## 授權條款
 
-[MIT](LICENSE) © MinimaxFlora。UI 程式碼改編自同作者的 EasySB 專案。
+[MIT](LICENSE) © MinimaxFlora。UI 程式碼改編自同作者（MinimaxFlora）的 EasySB 專案，作者授權在本專案中按 MIT 授權使用；兩個專案均為維護者本人所有，此為維護者已定的授權決定。
 
 如果這個專案對你有幫助，歡迎在 [Ko-fi](https://ko-fi.com/minimaxflora)
 上支持一下。

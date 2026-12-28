@@ -46,8 +46,8 @@ func TestLatestTagViaRedirect(t *testing.T) {
 }
 
 func TestParseSumsVersion(t *testing.T) {
-	tag, err := parseSumsVersion([]byte("abc  setup-wizard_2.1.0-r1_x86_64.apk\n"))
-	if err != nil || tag != "v2.1.0" {
+	tag, err := parseSumsVersion([]byte("abc  setup-wizard_1.0.0-r1_x86_64.apk\n"))
+	if err != nil || tag != "v1.0.0" {
 		t.Fatalf("parseSumsVersion = %q, %v", tag, err)
 	}
 	if _, err := parseSumsVersion([]byte("no version here")); err == nil {

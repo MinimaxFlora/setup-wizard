@@ -24,7 +24,7 @@ func (s *Service) SelfUpdate(ctx context.Context, src mirror.Source) (string, er
 	if err != nil {
 		return "", err
 	}
-	if domain.CompareVersion(tag, system.Version) <= 0 {
+	if !domain.UpdateAvailable(tag, system.Version) {
 		return "已是最新版本 v" + system.Version, nil
 	}
 	tmp, err := os.MkdirTemp("", "zw-update-*")

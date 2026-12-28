@@ -9,7 +9,7 @@ ZeroWrt 터미널 설정 마법사: LuCI를 열지 않고 ZeroWrt 라우터를 �
 설정할 수 있는 대화형 전체 화면 TUI입니다. 터미널에서 `zerowrt`(또는
 `ZeroWrt`)를 실행하면 기본 설정, 네트워크, 플러그인, 다운로드 가속 소스,
 마법사 자체, 그리고 외관까지 모든 설정 변경을 `uci`를 통해 할 수 있습니다.
-v2.1.0부터 UI는 같은 작성자(MinimaxFlora)의 다른 프로젝트인 EasySB의 UI
+v1.0.0부터 UI는 같은 작성자(MinimaxFlora)의 다른 프로젝트인 EasySB의 UI
 구성 요소와 스타일을 사용합니다.
 
 ## 기능
@@ -193,8 +193,10 @@ CI에서는 추가로 `Makefile` 패키지 버전과 코드 속 버전이 일치
 
 ## 라이선스
 
-[MIT](LICENSE) © MinimaxFlora. UI 코드는 같은 작성자의 EasySB에서
-가져와 수정한 것입니다.
+[MIT](LICENSE) © MinimaxFlora. UI 코드는 같은 작성자(MinimaxFlora)의
+EasySB에서 가져와 수정한 것으로, 작성자가 이 프로젝트에서 MIT 라이선스로
+사용하는 것을 허가했습니다. 두 프로젝트 모두 유지관리자 본인의 것이며,
+이는 유지관리자의 확정된 라이선스 결정입니다.
 
 이 프로젝트가 도움이 되었다면 [Ko-fi](https://ko-fi.com/minimaxflora)에서
 후원을 고려해 주세요.

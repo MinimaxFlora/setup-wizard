@@ -163,7 +163,7 @@ func (s Source) latestViaRedirect(ctx context.Context, repo string) (string, err
 	if loc == "" {
 		return "", fmt.Errorf("%s 未返回重定向（%s）", s.Name, resp.Status)
 	}
-	// Location looks like .../releases/tag/v2.1.0, possibly mirror-prefixed.
+	// Location looks like .../releases/tag/v1.0.0, possibly mirror-prefixed.
 	idx := strings.LastIndex(loc, "/releases/tag/")
 	if idx < 0 {
 		return "", fmt.Errorf("无法从重定向解析版本号: %s", loc)

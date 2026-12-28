@@ -10,8 +10,10 @@ packaged by an OpenWrt `Makefile`. It offers basic settings, network
 configuration, a plugin market, an acceleration-source picker, self-update,
 and appearance settings, all through `uci`. The UI components and styling
 are adapted from EasySB, the same author's project (attribution headers in
-the adapted files). Read [docs/design.md](docs/design.md) before changing
-behavior.
+the adapted files; both projects are the maintainer MinimaxFlora's own and
+the licensing decision is settled: MIT here, EasySB components authorized
+by the author). Read [docs/design.md](docs/design.md) and
+[docs/standards.md](docs/standards.md) before changing behavior.
 
 ## Layout
 
@@ -74,6 +76,10 @@ behavior.
 - Never record or commit secrets (passwords, tokens, subscription URLs),
   including in tests, docs, and commit messages; secrets must not appear
   in error messages either.
+- Single-release policy: the only version is 1.0.0 and the only release tag
+  is v1.0.0. Fixes are published by re-releasing that same tag with
+  overwritten assets; never bump the version or stack new tags. Record
+  changes in CHANGELOG.md under v1.0.0.
 - Do not push, trigger CI beyond the QC workflow, tag, or publish a release
   without the maintainer's explicit instruction for that step; pushing and
   releasing are separate gates.

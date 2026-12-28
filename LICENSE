@@ -19,3 +19,9 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+
+Note: the UI components adapted from EasySB are the work of the same
+copyright holder (MinimaxFlora), who authorizes their use in this
+project under the MIT License above. EasySB and setup-wizard are both
+the maintainer's own projects; this is the maintainer's settled
+licensing decision.

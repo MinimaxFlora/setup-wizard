@@ -8,7 +8,7 @@
 ZeroWrt 终端设置向导：一个交互式全屏 TUI，用于 ZeroWrt 路由器的首次
 配置，无需打开 LuCI。在终端运行 `zerowrt`（或 `ZeroWrt`），即可配置
 基本设置、网络、插件、下载加速源、向导本身与外观——所有配置修改都通过
-`uci` 完成。v2.1.0 起界面采用同作者（MinimaxFlora）另一项目 EasySB 的
+`uci` 完成。v1.0.0 起界面采用同作者（MinimaxFlora）另一项目 EasySB 的
 UI 组件与样式。
 
 ## 功能
@@ -173,7 +173,7 @@ CI 还会检查 `Makefile` 的包版本与代码中的版本一致。架构、�
 
 ## 许可证
 
-[MIT](LICENSE) © MinimaxFlora。UI 代码改编自同作者的 EasySB 项目。
+[MIT](LICENSE) © MinimaxFlora。UI 代码改编自同作者（MinimaxFlora）的 EasySB 项目，作者授权在本项目中按 MIT 许可证使用；两个项目均为维护者本人所有，此为维护者已定的许可证决定。
 
 如果这个项目对你有帮助，欢迎在 [Ko-fi](https://ko-fi.com/minimaxflora)
 上支持一下。
