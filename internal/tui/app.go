@@ -1,0 +1,258 @@
+// SPDX-License-Identifier: MIT
+// Adapted from EasySB (github.com/MinimaxFlora/EasySB), same author.
+// Package tui is the panel: one Bubble Tea model holding the navigation
+// stack, the form/task/report screens, and a status snapshot that is
+// collected asynchronously and rendered from memory.
+package tui
+
+import (
+	"context"
+	"os"
+	"strings"
+
+	"charm.land/bubbles/v2/spinner"
+	tea "charm.land/bubbletea/v2"
+
+	"github.com/MinimaxFlora/setup-wizard/internal/domain"
+	"github.com/MinimaxFlora/setup-wizard/internal/features"
+	"github.com/MinimaxFlora/setup-wizard/internal/icons"
+	"github.com/MinimaxFlora/setup-wizard/internal/mirror"
+	"github.com/MinimaxFlora/setup-wizard/internal/system"
+	"github.com/MinimaxFlora/setup-wizard/internal/theme"
+)
+
+type statusMsg system.Status
+
+// Options carries the appearance choices from flags and environment.
+type Options struct {
+	SkinID string
+	Theme  string // dark | light | "" (follow terminal)
+	Icons  string // symbols | ascii | ""
+}
+
+// App is the single Bubble Tea model.
+type App struct {
+	sys  *system.System
+	svc  *features.Service
+	skin theme.Skin
+	dark bool
+	auto bool
+	ic   icons.Set
+
+	stack  []*menu
+	width  int
+	height int
+	sized  bool
+	status system.Status
+	ready  bool
+
+	form   *formModel
+	task   *taskModel
+	report *reportModel
+	toast  string
+	guide  *guideState
+}
+
+// guideState accumulates the network guide answers across screens.
+type guideState struct {
+	plan domain.NetworkPlan
+}
+
+func New(sys *system.System, svc *features.Service, opts Options) *App {
+	skin := theme.DefaultSkin()
+	if id := firstNonEmpty(opts.SkinID, os.Getenv("SETUP_WIZARD_SKIN")); id != "" {
+		if s, ok := theme.SkinByID(id); ok {
+			skin = s
+		}
+	}
+	dark, auto := true, true
+	switch strings.ToLower(firstNonEmpty(opts.Theme, os.Getenv("SETUP_WIZARD_THEME"))) {
+	case "light":
+		dark, auto = false, false
+	case "dark":
+		dark, auto = true, false
+	}
+	ic := icons.Detect()
+	switch strings.ToLower(firstNonEmpty(opts.Icons, os.Getenv("SETUP_WIZARD_ICONS"))) {
+	case "ascii", "plain", "none", "off":
+		ic = icons.ASCII()
+	case "symbols":
+		ic = icons.Symbols()
+	}
+	if _, noColor := os.LookupEnv("NO_COLOR"); noColor {
+		ic = icons.ASCII()
+	}
+	a := &App{sys: sys, svc: svc, skin: skin, dark: dark, auto: auto, ic: ic}
+	a.stack = []*menu{a.rootMenu()}
+	return a
+}
+
+func firstNonEmpty(vals ...string) string {
+	for _, v := range vals {
+		if v != "" {
+			return v
+		}
+	}
+	return ""
+}
+
+func (a *App) style() theme.Style { return a.skin.Style(a.dark) }
+
+// Mirror returns the currently selected acceleration source.
+func (a *App) Mirror() mirror.Source { return mirror.ByID(a.status.MirrorID) }
+
+// Init collects status and asks the terminal for its background; both
+// are commands, so startup never blocks on probing.
+func (a *App) Init() tea.Cmd {
+	cmds := []tea.Cmd{a.collectStatus()}
+	if a.auto {
+		cmds = append(cmds, func() tea.Msg { return tea.RequestBackgroundColor() })
+	}
+	return tea.Batch(cmds...)
+}
+
+func (a *App) collectStatus() tea.Cmd {
+	sys := a.sys
+	return func() tea.Msg {
+		return statusMsg(sys.CollectStatus(context.Background()))
+	}
+}
+
+// Run starts the full-screen program.
+func (a *App) Run() error {
+	_, err := tea.NewProgram(a).Run()
+	return err
+}
+
+// Snapshot renders one frame headlessly for --render and layout tests.
+func (a *App) Snapshot(width, height int) string {
+	a.width, a.height, a.sized = width, height, true
+	if !a.ready {
+		a.status = a.sys.CollectStatus(context.Background())
+		a.ready = true
+	}
+	return a.frame()
+}
+
+func (a *App) frameWidth() int {
+	w := a.width
+	if w > 100 {
+		w = 100
+	}
+	if w < 40 {
+		w = 40
+	}
+	return w
+}
+
+func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
+	switch msg := msg.(type) {
+	case tea.BackgroundColorMsg:
+		if a.auto {
+			a.dark = msg.IsDark()
+		}
+		return a, nil
+	case tea.WindowSizeMsg:
+		a.width, a.height, a.sized = msg.Width, msg.Height, true
+		return a, nil
+	case statusMsg:
+		a.status = system.Status(msg)
+		a.ready = true
+		return a, nil
+	case spinner.TickMsg:
+		if a.task != nil && !a.task.done {
+			var cmd tea.Cmd
+			a.task.spin, cmd = a.task.spin.Update(msg)
+			return a, cmd
+		}
+		return a, nil
+	case taskDoneMsg:
+		return a.finishTask(msg)
+	case execDoneMsg:
+		return a.finishExec(msg)
+	case tea.KeyPressMsg:
+		return a.handleKey(msg)
+	}
+	return a, nil
+}
+
+func (a *App) handleKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
+	key := msg.String()
+	if key == "ctrl+c" {
+		if a.task != nil && !a.task.done {
+			a.task.cancel()
+			return a, nil
+		}
+		return a, tea.Quit
+	}
+	switch {
+	case a.form != nil:
+		return a.handleFormKey(msg)
+	case a.task != nil:
+		if key == "esc" && !a.task.done {
+			a.task.cancel()
+		}
+		return a, nil
+	case a.report != nil:
+		switch key {
+		case "esc", "enter", "q":
+			a.report = nil
+		case "up", "k":
+			if a.report.scroll > 0 {
+				a.report.scroll--
+			}
+		case "down", "j":
+			a.report.scroll++
+		}
+		return a, nil
+	}
+
+	m := a.stack[len(a.stack)-1]
+	switch key {
+	case "q":
+		return a, tea.Quit
+	case "esc":
+		if len(a.stack) > 1 {
+			a.stack = a.stack[:len(a.stack)-1]
+		}
+	case "up", "k":
+		if m.index > 0 {
+			m.index--
+		}
+	case "down", "j":
+		if m.index < len(m.items)-1 {
+			m.index++
+		}
+	case "enter":
+		return a, a.activate(m.items[m.index])
+	default:
+		if len(key) == 1 && key[0] >= '1' && key[0] <= '9' {
+			if n := int(key[0] - '1'); n < len(m.items) {
+				m.index = n
+				return a, a.activate(m.items[n])
+			}
+		}
+	}
+	return a, nil
+}
+
+func (a *App) activate(it item) tea.Cmd {
+	a.toast = ""
+	if it.submenu != nil {
+		a.stack = append(a.stack, it.submenu(a))
+		return nil
+	}
+	if it.action != nil {
+		return it.action(a)
+	}
+	return nil
+}
+
+func (a *App) View() tea.View {
+	if !a.sized {
+		return tea.NewView("")
+	}
+	v := tea.NewView(a.frame())
+	v.AltScreen = true
+	return v
+}

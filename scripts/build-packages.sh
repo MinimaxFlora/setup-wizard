@@ -11,8 +11,8 @@ mkdir -p "$OUT"
 for pair in amd64:x86_64 arm64:aarch64_generic; do
 	goarch=${pair%%:*}
 	arch=${pair##*:}
-	bin="dist/zerowrt-${arch}"
-	[ "$arch" = aarch64_generic ] && bin=dist/zerowrt-arm64
+	bin="dist/zerowrt-x86_64"
+	[ "$goarch" = arm64 ] && bin=dist/zerowrt-arm64
 	root=$(mktemp -d)
 	mkdir -p "$root/usr/bin"
 	install -m 0755 "$bin" "$root/usr/bin/zerowrt"

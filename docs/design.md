@@ -2,15 +2,25 @@
 
 This document describes how the ZeroWrt terminal setup wizard is built: its
 architecture, the `uci` changes behind every menu entry, the network
-rollback mechanism, and the update flows. It is the reference for changing
-behavior without breaking the invariants users rely on.
+rollback mechanism, the download acceleration sources, and the update
+flows. It is the reference for changing behavior without breaking the
+invariants users rely on.
 
 ## Overview
 
-The wizard is a Go program (`cmd/zerowrt`, Bubble Tea TUI), packaged by the OpenWrt
-`Makefile` in this repository as `setup-wizard` (dependencies
-`ca-bundle`; build deps `golang1.27/host`, vendored modules). The package installs it as `/usr/bin/zerowrt`
-with a `/usr/bin/ZeroWrt` symlink, so both spellings start the same program.
+The wizard is a Go program (`cmd/zerowrt`, full-screen Bubble Tea TUI),
+packaged by the OpenWrt `Makefile` in this repository as `setup-wizard`
+(dependencies `ca-bundle`; build deps `golang1.27/host`, vendored modules).
+The package installs it as `/usr/bin/zerowrt` with a `/usr/bin/ZeroWrt`
+symlink, so both spellings start the same program. The current version is
+2.1.0.
+
+Since 2.1.0 the UI is built from the UI components and styling of EasySB,
+another project by the same author (MinimaxFlora); the adapted files carry
+an attribution header (`Adapted from EasySB ..., same author`). The former
+Catppuccin palette, Huh forms, and Glamour rendering are gone, and the
+Charm dependencies moved to `charm.land` v2 (`bubbletea/v2`, `bubbles/v2`,
+`lipgloss/v2`).
 
 Design constraints, in priority order:
 
@@ -23,9 +33,10 @@ Design constraints, in priority order:
    rollback watcher restoring its own backups.
 3. **One static binary.** Built per architecture from vendored Go modules,
    so the OpenWrt build needs no network access.
-4. **Verified downloads.** Anything fetched from the network and executed or
-   installed is checksum-verified whenever a checksum exists, and
-   self-update refuses to proceed without one.
+4. **Verified downloads.** Anything fetched from the network and executed
+   or installed is checksum-verified; plugin installers and self-update
+   refuse to proceed without a matching SHA-256, whichever acceleration
+   source served the bytes.
 
 ## Architecture
 
@@ -33,18 +44,41 @@ The program is split into packages:
 
 | Package | Contents |
 | --- | --- |
-| `cmd/zerowrt` | Cobra entry point and subcommands |
-| `internal/system` | `uci`/command execution, downloads, architecture and status probes |
-| `internal/features` | Business logic: basic, network, plugin and update actions |
-| `internal/ui` | Bubble Tea TUI, Lip Gloss styles, Huh forms, async spinner |
+| `cmd/zerowrt` | Cobra entry point, flags, and subcommands |
+| `internal/domain` | Pure validation: network plan, ports, netmask, version comparison (no I/O) |
+| `internal/mirror` | Acceleration-source allowlist, URL wrapping, latest-tag resolution |
+| `internal/system` | `uci`/command execution, downloads, architecture, port enumeration, status probes |
+| `internal/features` | Business logic: basic, network, rollback, plugins, update, feeds, connectivity |
+| `internal/theme` | EasySB skins and dark/light palettes |
+| `internal/ui` | EasySB UI kit components (panels, tables, list rows) |
+| `internal/icons` | EasySB icon sets (`symbols` / `ascii`) |
+| `internal/tui` | The single full-screen App: navigation stack, menu/form/task/report screens |
 
 ### Menus and input
 
-The Bubble Tea menu supports `↑`/`↓` (or `j`/`k`), Enter to confirm,
-`q` to go back, and digit shortcuts. Submenus loop until the user goes
-back; the main menu offers Basic settings, Network settings, Plugin
-market, and Script update. Long operations run as Bubble Tea commands
-with a spinner, so the UI never blocks.
+There is one App owning the whole terminal: a navigation stack of menus,
+plus form, task (long-running operation with progress), and report
+screens. The main menu offers, in order: Basic settings, Network settings,
+Plugin market, Acceleration source, Script update, and Appearance.
+Navigation is `↑`/`↓` (or `j`/`k`), Enter to confirm, `q`/Esc to go back,
+and digit shortcuts. Long operations run as Bubble Tea commands, so the UI
+never blocks.
+
+### Appearance
+
+Four skins — `jade` (default), `aurora`, `ember`, `graphite` — each with
+dark and light palettes; by default dark/light follows the terminal. Two
+icon sets: `symbols` (default) and `ascii` for terminals without the
+glyphs. The Appearance menu switches skin, dark/light, and icons live.
+At launch they can be set with flags `--skin`, `--theme`, `--icons` or the
+environment variables `SETUP_WIZARD_SKIN`, `SETUP_WIZARD_THEME`,
+`SETUP_WIZARD_ICONS`; `NO_COLOR` disables colors. Flags win over the
+environment.
+
+`--render --width <n> --height <n>` renders a single frame and exits, for
+layout checks without a terminal. Without a TTY on stdin/stdout the wizard
+does not start the TUI at all: it prints the status as plain text plus a
+hint listing the subcommands to use instead.
 
 ### Subcommands
 
@@ -52,79 +86,147 @@ With no arguments the wizard is interactive. Non-interactive subcommands:
 
 | Command | Behavior |
 | --- | --- |
-| `version` / `--version` / `-v` | Print `zerowrt-wizard <version>` |
-| `arch` | Print the release architecture tag: `x64` for `x86_64`, `arm64` for `aarch64`; fails on anything else |
-| `status` | Print firmware, LAN IP, WAN protocol, architecture, wizard version |
+| `version` / `--version` / `-v` | Print `setup-wizard <version>` |
+| `arch` | Print the plugin architecture tag: `x64` for `x86_64`, `arm64` for `aarch64*`; fails on anything else |
+| `status` | Print firmware, LAN network, WAN protocol, architecture (raw and tag), wizard version |
 | `keep` | Confirm the new network configuration and cancel a pending rollback |
+| `rollback-watch <generation>` | Hidden; the detached rollback watcher (see below), not a user command |
 | `help` / `--help` / `-h` | Print usage |
+
+Note the two architecture spellings: `arch` prints the plugin tag
+(`x64`/`arm64`), while self-update release assets are named
+`zerowrt-x86_64` / `zerowrt-arm64`.
 
 ### Environment overrides
 
-Every external dependency can be redirected through the environment. This is
-what makes the program testable off-device:
+Every external dependency can be redirected through the environment. This
+is what makes the program testable off-device:
 
 | Variable | Default | Purpose |
 | --- | --- | --- |
 | `ZW_UCI` | `uci` | UCI binary |
 | `ZW_APK` | `apk` | Package manager binary |
-| `ZW_CURL` | `curl` | Downloader |
 | `ZW_OTA` | `/usr/bin/ota` | ZeroWrt firmware OTA tool |
 | `ZW_ROOT` | *(empty)* | Prefix for `/etc/...` paths |
 | `ZW_STATE_DIR` | `/tmp/zerowrt-wizard` | Rollback backups, keep-file, task logs |
 | `ZW_NO_ROLLBACK` | *(unset)* | Disable arming the rollback watcher (tests) |
+| `ZW_ROLLBACK_SECONDS` | `120` | Rollback delay in seconds (tests) |
+| `SETUP_WIZARD_SKIN` | `jade` | Skin: `jade`/`aurora`/`ember`/`graphite` |
+| `SETUP_WIZARD_THEME` | *(follow terminal)* | `dark` or `light` |
+| `SETUP_WIZARD_ICONS` | `symbols` | Icon set: `symbols` or `ascii` |
 | `NO_COLOR` | *(unset)* | Disable ANSI colors |
+
+Downloads are plain HTTPS from Go (`net/http`); there is no external
+downloader to redirect.
+
+## Acceleration sources
+
+GitHub is unreachable from some networks the wizard targets, so plugin
+downloads and script self-update can be routed through an acceleration
+source (`internal/mirror`). The menu offers direct GitHub plus nine
+sources: `gh-proxy.com`, `git.yylx.win`, `gh.acmsz.top`, `gh.jjj.gv.uy`,
+`g.blfrp.cn`, `github.chenc.dev`, `g.z321.cc.cd`, `xsadwsd.kdns.fr`, and
+`777.z321.cc.cd`. The list is taken from OpenClash's bundled CDN list
+(`usr/share/openclash/res/cdn.list`) and every entry was verified against
+a real release asset; entries that failed the probe are excluded.
+
+Design points:
+
+- **Allowlist, persisted by ID.** The choice is stored through `uci` as
+  `zerowrt.settings.mirror` in `/etc/config/zerowrt`, and only the source
+  ID is stored. A tampered config therefore cannot redirect downloads to
+  an arbitrary host; an unknown ID falls back to direct.
+- **Prefix wrapping.** A source prepends its `https://<host>/` prefix to
+  the original `https://github.com/...` URL. Non-GitHub URLs and the
+  direct source pass through unchanged.
+- **Verification unchanged.** The `.sha256` check runs on the downloaded
+  bytes exactly as with a direct download; a mirror can at worst serve
+  bytes that fail verification, which aborts the install/update.
+- **Latest-tag resolution.** Mirrors cannot proxy `api.github.com`, so on
+  a mirror route the tag is resolved by following the
+  `/releases/latest` redirect by hand and parsing the `Location` header;
+  the API is the fallback (and the first choice on a direct route).
 
 ## Configuration through uci
 
-Every action validates its input **before** the first `uci` write, so a typo
-cannot leave a half-applied configuration. The writes per action:
+Every action validates its input **before** the first `uci` write, so a
+typo cannot leave a half-applied configuration. Network changes are
+validated as one plan (`internal/domain.NetworkPlan`) and applied as one
+staged transaction: writes are collected, and on the first failure the
+staged delta is reverted (`uci revert`) before anything is committed.
+Error messages redact secrets — in particular the PPPoE password never
+appears in an error, even when the failing write is the password write
+itself.
 
-### LAN (`set_lan`)
+### Port recognition
 
-- Validates the IPv4 address, converts the netmask to a prefix length
-  (unsupported masks are rejected), and validates the optional gateway.
-- Deletes `network.lan.ipaddr`/`netmask`, then writes the address in CIDR
-  list form: `uci add_list network.lan.ipaddr=<ip>/<prefix>`. A bare address
-  would be read as `/32` on OpenWrt 25.12 and lock the user out.
-- Sets or deletes `network.lan.gateway` (empty means main-router mode).
-- Applies via `apply_network` (rollback-protected).
+Physical ports are enumerated from `/sys/class/net`, recognizing both DSA
+names (`lan1`–`lan4`, `wan`, `sfp-lan`, and similar) and `eth*`/`en*`
+names. VLAN sub-interfaces, bridges, and other virtual interfaces are
+excluded, so only real sockets can be bound. The chosen WAN port (or
+`none` for a side-router) is removed from the LAN set; at least one LAN
+port must remain.
 
-### Port assignment (`set_ports`)
+Two topologies abort the apply with a clear message rather than guessing:
+no bridge device section named `br-lan` in `uci show network`, or any
+`bridge-vlan` section present (port binding in that topology belongs in
+LuCI). The LAN and WAN firewall zones are likewise located by name and
+must exist.
 
-- Enumerates physical ports from `/sys/class/net/eth*` and `en*`.
-- The chosen WAN port (or `none` for a side-router) is removed from the LAN
-  set; at least one LAN port must remain.
-- Finds the bridge device section whose name is `br-lan` via `uci show
-  network` (falling back to `@device[0]`) and rewrites its `ports` list.
-- Sets `network.wan.device` (or `network.wan.proto=none` and deletes the
-  device for a side-router; restoring a WAN port also restores
-  `proto=dhcp` if it was `none`), pins `network.lan.device=br-lan`, and
-  applies via `apply_network`.
+### LAN addressing
 
-### WAN mode (`set_wan`)
+- The IPv4 address and prefix are validated in `internal/domain`: the
+  gateway, when given, must be in the same subnet as the LAN address;
+  `/0` and `/32` prefixes are rejected; when the user does not change the
+  prefix, the existing one is kept.
+- The address is written in CIDR list form: delete
+  `network.lan.ipaddr`/`netmask`, then
+  `uci add_list network.lan.ipaddr=<ip>/<prefix>`. A bare address would be
+  read as `/32` on OpenWrt 25.12 and lock the user out.
+- `network.lan.device=br-lan` and `network.lan.proto=static` are pinned.
 
-- **DHCP**: `network.wan.proto=dhcp`; PPPoE credentials, LAN gateway, and
-  `dhcp.lan.ignore` are cleared.
-- **PPPoE**: username/password are required and the password is read without
-  echo; `network.wan.proto=pppoe`, plus an explicit IPv6 setup —
+### WAN modes
+
+All three modes write the full state for that mode and clean up the
+previous mode's leftovers, so switching DHCP ↔ PPPoE ↔ side-router never
+strands stale settings:
+
+- **DHCP** (main router): `network.wan.proto=dhcp`, WAN device set, PPPoE
+  credentials and LAN gateway/DNS deleted, LAN DHCP service restored
+  (`dhcpv4`/`dhcpv6`/`ra` back to `server`, `ignore`/`ndp` deleted), NAT
+  masquerade on the WAN zone (off on LAN), and `wan6` as DHCPv6 on
+  `@wan`. A `lan → wan` firewall forwarding is added if missing.
+- **PPPoE** (main router): as DHCP, plus username/password (required,
+  password read without echo) and an explicit IPv6 setup —
   `network.wan.ipv6=1`, `network.wan6.proto=dhcpv6`,
-  `network.wan6.device=@wan` — because the automatic `wan6` conflicts with
-  the dial-up interface.
-- **Side-router (gateway) mode**: validates the main-router IP, sets
-  `network.lan.gateway` and the `network.lan.dns` list, sets
-  `dhcp.lan.ignore=1`, `network.wan.proto=none`, and optionally the LAN
-  firewall zone's `masq` flag (the zone is located by name via
-  `uci show firewall`).
+  `network.wan6.device=@wan` — because the automatic `wan6` conflicts
+  with the dial-up interface.
+- **Side-router (bypass/gateway) mode**: `network.lan.gateway` is the main
+  router, `network.lan.dns` defaults to the gateway, WAN is
+  `proto=none` with device and credentials deleted, `wan6` is `none`, and
+  `network.lan.ip6assign` is deleted. Local address services are fully
+  off: `dhcp.lan.dhcpv6=disabled`, `ra=disabled`, `ndp=disabled` (setting
+  only `dhcp.lan.ignore=1` would stop dnsmasq but odhcpd would keep
+  sending RA/DHCPv6). For DHCPv4 there are two sub-cases:
+  - *Main router serves DHCP* (default): `dhcp.lan.ignore=1`,
+    `dhcpv4=disabled`. Clients must then receive the side-router's IP as
+    gateway and DNS — set on the clients, or handed out by the main
+    router's DHCP — or their traffic bypasses the side-router.
+  - *This device serves DHCP*: `dhcpv4=server` with `dhcp_option` `3,<LAN
+    IP>` and `6,<LAN IP>` so clients get this device as gateway/DNS. The
+    main router's DHCP must be off, or the two servers race.
+  - The optional firewall `masq` flag goes on the LAN zone, because
+    one-arm bypass traffic leaves through the LAN.
 
-All three apply via `apply_network`.
-
-### IPv6 toggle (`toggle_ipv6`)
+### IPv6 toggle
 
 On: `network.wan.ipv6=1`, `network.wan6.proto=dhcpv6`,
 `network.wan6.device=@wan`, `dhcp.lan.dhcpv6=server`, `dhcp.lan.ra=server`.
 Off: the mirror image (`ipv6=0`, `wan6.proto=none`, both LAN services
-`disabled`). It commits `network` and `dhcp` and restarts `network` and
-`odhcpd` directly — no rollback, because toggling IPv6 cannot cut the IPv4
+`disabled`). Enabling is refused in side-router mode (`wan.proto=none`):
+a side-router must not advertise itself. It commits `network` and `dhcp`
+(reverting staged writes on failure) and restarts `network` and `odhcpd`
+directly — no rollback, because toggling IPv6 cannot cut the IPv4
 management path.
 
 ### Basic settings
@@ -144,27 +246,38 @@ management path.
 The rollback is the safety core of the wizard. Sequence for every
 rollback-protected change:
 
-1. `backup_network` copies `/etc/config/network`, `dhcp`, and `firewall`
-   into `$ZW_STATE_DIR/rollback/` and removes any stale keep-file.
-2. The action performs its `uci` writes.
-3. `apply_network` commits `network`, `dhcp`, and `firewall`, arms the
-   rollback watcher, then restarts the `network`, `dnsmasq`, and `firewall`
-   services.
-4. The watcher is a detached background subshell: it sleeps 120 seconds,
-   then exits silently if the keep-file (`$ZW_STATE_DIR/keep-network`)
-   exists; otherwise it restores the three backup files and restarts the
-   three services.
-5. The user confirms either in the wizard ("connection OK, keep?") or, after
-   reconnecting at the new address, by running `zerowrt keep`, which
-   creates the keep-file.
+1. The plan is fully validated (see above) before anything is written.
+2. A backup snapshots `/etc/config/network`, `dhcp`, and `firewall` into
+   `$ZW_STATE_DIR/rollback/<generation>/`, with mode `0600` — the network
+   config can contain the PPPoE password. Each apply gets a fresh
+   generation ID.
+3. The `uci` writes are staged; any failure reverts the staged delta and
+   aborts with nothing committed. Then `network`, `dhcp`, and `firewall`
+   are committed.
+4. The rollback watcher is armed: the wizard re-executes itself as the
+   hidden `rollback-watch <generation>` subcommand in a detached `setsid`
+   process, then restarts the `network`, `dnsmasq`, and `firewall`
+   services. If arming fails, the backup is restored immediately — an
+   unprotected change is never left in place.
+5. The watcher sleeps 120 seconds (`ZW_ROLLBACK_SECONDS`), then exits
+   silently if the keep-file records *its* generation; a superseded
+   generation (a newer apply has armed since) also exits silently.
+   Otherwise it restores its generation's three backup files, clears
+   staged `uci` deltas, and restarts the three services.
+6. The user confirms either in the wizard ("connection OK, keep?") or,
+   after reconnecting at the new address, by running `zerowrt keep`,
+   which records the current generation in the keep-file.
 
-Because the watcher is independent of the wizard process and the SSH
-session, it fires even if the connection drops mid-apply — the exact failure
-it exists for. `ZW_NO_ROLLBACK=1` disarms it for tests.
+Because the watcher is an independent process — not a goroutine, not a
+subshell of the wizard — it fires even if the wizard exits or the SSH
+session drops mid-apply, the exact failure it exists for. Generations make
+repeated applies safe: a stale keep can never cancel a newer rollback, and
+an old watcher never restores over a newer configuration.
+`ZW_NO_ROLLBACK=1` disarms it for tests.
 
 ## Plugin feeds
 
-`restore_feeds` rebuilds `/etc/apk/repositories.d/distfeeds.list`:
+Restoring feeds rebuilds `/etc/apk/repositories.d/distfeeds.list`:
 
 - The architecture comes from `/etc/apk/arch`; the kernel version from the
   `kernel=` line of `/etc/apk/world`, so the kmod feed always matches the
@@ -182,19 +295,20 @@ it exists for. `ZW_NO_ROLLBACK=1` disarms it for tests.
 
 ## Plugin market
 
-- **OpenBox** (`install_openbox`): resolves the latest release tag of
-  `liandu2024/Open-Box` via the GitHub API, maps the architecture to the
-  release tag (`x64`/`arm64`, refusing anything else), downloads
-  `open-box-<tag>-openwrt-<arch>.apk`, verifies SHA-256 when the release
-  ships a `.sha256` asset, installs `kmod-tun` first (a hard runtime
-  requirement the `.apk` does not declare), tries `kmod-nft-queue` (warning
-  only — first-packet prediction stays off without it), then installs the
-  package with `apk add --allow-untrusted`.
-- **AdGuardHome** (`install_adguard`): `apk update`, then
-  `apk add luci-app-adguardhome` from the plugin feed.
-- **Advanced uninstall** (`install_uninstall`): downloads
-  `luci-app-uninstall.run` from this repository's separate fixed `package`
-  release and runs it after confirmation.
+The market offers AdGuardHome, OpenClash, Nikki, PassWall, PassWall2, and
+Advanced uninstall. (OpenBox was removed in 2.1.0: it is closed-source and
+no longer distributed.) Every plugin follows the same flow:
+
+1. Download `<asset>.run` and `<asset>.run.sha256` from this repository's
+   fixed `package` release, through the selected acceleration source.
+2. Verify the SHA-256. A missing checksum file or a mismatch aborts before
+   anything runs.
+3. After user confirmation, run the verified `.run` installer (the TUI
+   suspends while it runs).
+
+Nothing is installed from a third-party release and nothing closed-source
+is bundled; the fixed `package` release is the single distribution point,
+so what runs on the router is exactly what this repository published.
 
 ## Update mechanisms
 
@@ -211,29 +325,53 @@ the OTA tool is missing, the wizard says so and does nothing.
 
 ### Script self-update
 
-The self-update action updates the wizard itself from this repository's GitHub
-releases:
+The self-update action updates the wizard itself from this repository's
+GitHub releases, through the selected acceleration source:
 
-1. Fetch the latest tag via the GitHub API; if it equals the running
-   version, report "already latest" and stop.
-2. After confirmation, download the `zerowrt` release asset **and**
-   `zerowrt.sha256`. The checksum is mandatory: a missing checksum file or a
-   mismatch aborts the update with the running version untouched.
-3. Copy the current binary to `<self>.bak` for manual rollback.
-4. Replace atomically on the same filesystem (`mv` to `<self>.new`, then
-   `mv` over `<self>`), so an interrupted update never leaves a truncated
-   binary.
+1. Resolve the latest tag (GitHub API on a direct route, redirect parsing
+   through a mirror; see Acceleration sources). If it is not newer than
+   the running version, report "already latest" and stop.
+2. After confirmation, download the architecture's asset —
+   `zerowrt-x86_64` or `zerowrt-arm64` — **and** its `.sha256` file. The
+   checksum is mandatory: a missing checksum file or a mismatch aborts the
+   update with the running version untouched.
+3. Copy the current binary to `zerowrt.bak` (next to the running binary)
+   for manual rollback.
+4. Replace atomically on the same filesystem (write `<self>.new`, then
+   rename over `<self>`), so an interrupted update never leaves a
+   truncated binary.
 
-Release assets must therefore always publish `zerowrt` and
-`zerowrt.sha256` together, with the tag matching the version inside the
-binary.
+Release assets must therefore always publish `zerowrt-x86_64`,
+`zerowrt-x86_64.sha256`, `zerowrt-arm64`, and `zerowrt-arm64.sha256`
+together, with the tag matching the version inside the binary.
 
-## Testing
+## Testing and QC
 
-`go test ./...` needs no router: tests cover architecture mapping,
-netmask conversion, network plan validation, and feed restore idempotence
-against a temporary tree. CI (`.github/workflows/qc.yml`) runs gofmt,
-`go vet`, and the tests on every push and pull request.
+`go test ./...` needs no router. Coverage by package:
+
+- `internal/domain` — plan validation (gateway subnet, prefix bounds,
+  mode requirements), port validation, netmask conversion, version
+  comparison.
+- `internal/mirror` — URL wrapping per source, latest-tag resolution via
+  redirect.
+- `internal/system` — architecture mapping, port-name recognition,
+  `uci show` section lookup, forwarding detection, secret redaction,
+  SHA-256 verification.
+- `internal/features` — the exact staged `uci` writes for DHCP, PPPoE
+  (including bypass-leftover cleanup), and bypass mode; failure revert
+  and password redaction; refusal on missing `br-lan` / `bridge-vlan`;
+  rollback watcher keep/supersede/restore; feed-restore idempotence;
+  firmware-check output parsing.
+- `internal/theme`, `internal/icons`, `internal/ui`, `internal/tui` —
+  skin completeness and identity, glyph widths, table layout, snapshot
+  fitting, navigation/quit, form validation keeping the form open.
+
+CI (`.github/workflows/qc.yml`) runs, on every push and pull request:
+gofmt, `go vet`, staticcheck, `go test -race ./...`, linux amd64 and
+arm64 cross-compilation from `vendor/`, vendor consistency
+(`go mod tidy && go mod vendor` must produce no diff), version consistency
+(the `Makefile` `PKG_VERSION` must equal the version in code), and
+shellcheck on `scripts/*.sh`.
 
 Mocked tests prove the `uci` writes and control flow; they do not prove
 behavior on real hardware. Changes to network actions should additionally
@@ -241,9 +379,29 @@ be exercised on a device (or at least a VM) before release, including the
 rollback path: apply a change, do not confirm, and watch the old
 configuration come back after 120 seconds.
 
+## Invariants
+
+Preserve these unless a change explicitly sets out to change them:
+
+- LAN addresses in CIDR list form
+  (`add_list network.lan.ipaddr=<ip>/<prefix>`), never a bare address.
+- PPPoE writes an explicit `wan6` on `@wan`.
+- Feed restore is idempotent and keeps upstream lines.
+- Self-update requires a matching SHA-256 and keeps `zerowrt.bak`;
+  plugin installers likewise run only after checksum verification.
+- All input is validated before the first `uci` write; staged writes are
+  reverted on failure.
+- Configuration changes go through `uci` only (the rollback watcher
+  restoring its own backups is the sole exception), and anything that can
+  cut connectivity goes through the backup + detached rollback watcher.
+- Secrets never appear in error messages, logs, docs, or tests.
+
 ## Extending the wizard
 
-- Add the action to `internal/features` and wire it into `internal/ui`.
+- Put pure validation in `internal/domain`, business logic in
+  `internal/features`, and wire the menu/form/task screens in
+  `internal/tui`, reusing the EasySB components in `internal/ui`,
+  `internal/theme`, and `internal/icons`.
 - Validate all input before the first `uci` write; route anything that can
   cut connectivity through the network backup/rollback path.
 - Verify downloads; never execute a fetched file that failed verification.

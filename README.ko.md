@@ -6,11 +6,16 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
 ZeroWrt 터미널 설정 마법사: LuCI를 열지 않고 ZeroWrt 라우터를 처음
-설정할 수 있는 메뉴 기반 대화형 셸 도구입니다. 셸에서 `zerowrt`(또는
-`ZeroWrt`)를 실행하면 기본 설정, 네트워크, 플러그인, 그리고 마법사
-자체까지 모두 `uci`를 통해 설정할 수 있습니다.
+설정할 수 있는 대화형 전체 화면 TUI입니다. 터미널에서 `zerowrt`(또는
+`ZeroWrt`)를 실행하면 기본 설정, 네트워크, 플러그인, 다운로드 가속 소스,
+마법사 자체, 그리고 외관까지 모든 설정 변경을 `uci`를 통해 할 수 있습니다.
+v2.1.0부터 UI는 같은 작성자(MinimaxFlora)의 다른 프로젝트인 EasySB의 UI
+구성 요소와 스타일을 사용합니다.
 
 ## 기능
+
+메인 메뉴는 여섯 항목입니다: **기본 설정**, **네트워크 설정**,
+**플러그인 마켓**, **가속 소스 선택**, **스크립트 업데이트**, **외관**.
 
 ### 기본 설정
 
@@ -29,12 +34,26 @@ ZeroWrt 터미널 설정 마법사: LuCI를 열지 않고 ZeroWrt 라우터를 �
 
 - **LAN** — IP 주소, 넷마스크, 선택적 게이트웨이(메인 라우터 모드에서는
   비워 둠). 주소는 OpenWrt 25.12가 요구하는 CIDR 목록 형식으로 기록됩니다.
+  게이트웨이는 LAN 주소와 같은 서브넷이어야 하고, `/0`과 `/32` 접두사는
+  거부되며, 바꾸지 않으면 기존 접두사가 유지됩니다.
 - **포트 할당** — 어떤 물리 포트를 WAN으로 쓸지(사이드 라우터는 `none`)
   고르고, 나머지는 `br-lan` 브리지에 참여합니다. LAN 포트는 항상 최소
-  하나가 남습니다.
+  하나가 남습니다. DSA 이름(`lan1`–`lan4`, `wan`, `sfp-lan` 등)과
+  `eth*`/`en*` 이름을 인식하고, VLAN, 브리지, 그 밖의 가상 인터페이스는
+  제외합니다. `br-lan` 브리지 장치를 찾을 수 없거나 `bridge-vlan`
+  토폴로지가 있으면, 추측하지 않고 이유를 밝히며 중단합니다.
 - **WAN 모드** — DHCP, PPPoE(전화 접속 회선에서 IPv6가 동작하도록
   `@wan` 위의 `wan6`를 명시적으로 설정), 또는 사이드 라우터/게이트웨이
-  모드(LAN 게이트웨이 + DNS, LAN DHCP 끄기, 선택적 방화벽 masq).
+  모드. DHCP, PPPoE, 사이드 라우터 사이를 전환하면 이전 모드의 잔여 설정이
+  정리됩니다. PPPoE 비밀번호는 오류 메시지에 나타나지 않으며, `uci`
+  쓰기가 실패하면 스테이징된 변경이 되돌려집니다.
+- **사이드 라우터 세부 사항** — LAN 게이트웨이 + DNS, WAN 없음, 그리고
+  로컬 DHCPv4/DHCPv6/RA/NDP와 `ip6assign`을 완전히 꺼서 메인 라우터만
+  주소 배포자가 됩니다. 이때 클라이언트의 게이트웨이와 DNS는 사이드
+  라우터 IP를 가리켜야 합니다 — 클라이언트에서 설정하거나 메인 라우터의
+  DHCP로 배포하세요. 대신 이 기기 자체의 DHCP 서비스를 남기면, 그 서비스는
+  이 기기를 클라이언트의 게이트웨이와 DNS로 배포합니다. 이때는 충돌을
+  피하기 위해 메인 라우터의 DHCP를 꺼야 합니다.
 - **IPv6 켜기/끄기** — `wan6` DHCPv6와 LAN RA/DHCPv6 서버를 함께
   전환합니다.
 - **연결 확인** — 게이트웨이, 외부 IP, DNS, HTTPS를 확인합니다.
@@ -42,28 +61,51 @@ ZeroWrt 터미널 설정 마법사: LuCI를 열지 않고 ZeroWrt 라우터를 �
   사용합니다.
 
 네트워크 변경은 **120초 자동 롤백**으로 보호됩니다. 적용 전에 `network`,
-`dhcp`, `firewall` 설정을 백업하고, 시간 안에 새 설정을 확인하지 않으면
-— 마법사 안에서 확인하거나, 다시 연결한 뒤 `zerowrt keep` 실행 — 이전
-설정이 복원되고 서비스가 재시작됩니다. 따라서 SSH가 끊겨도 라우터에서
-영원히 잠기는 일은 없습니다.
+`dhcp`, `firewall` 설정을 백업하고(백업 권한 `0600`), 시간 안에 새 설정을
+확인하지 않으면 — 마법사 안에서 확인하거나, 다시 연결한 뒤 `zerowrt keep`
+실행 — 이전 설정이 복원되고 서비스가 재시작됩니다. 롤백 watcher는 독립된
+`setsid` 백그라운드 프로세스라서 마법사가 종료되거나 SSH가 끊겨도
+동작합니다. 여러 번 적용하면 세대로 구분되므로, 오래된 확인이 새 롤백을
+잘못 취소할 수 없습니다. 따라서 SSH가 끊겨도 라우터에서 영원히 잠기는 일은
+없습니다.
 
 ### 플러그인 마켓
 
-- **OpenBox** — [liandu2024/Open-Box](https://github.com/liandu2024/Open-Box)에서
-  최신 `x64`/`arm64` `.apk`를 다운로드하고, 릴리스에 체크섬이 있으면
-  SHA-256을 검증한 뒤 의존성인 `kmod-tun`(가능하면 `kmod-nft-queue`도)을
-  설치합니다.
-- **AdGuardHome** — 플러그인 저장소에서 `luci-app-adguardhome`을
-  설치합니다.
-- **고급 제거** — 이 저장소의 별도 `package` 릴리스에서 `luci-app-uninstall.run`
-  설치 프로그램을 다운로드해 실행합니다.
+- **AdGuardHome** — DNS 광고 필터링.
+- **OpenClash** — Clash 프록시 클라이언트.
+- **Nikki** — Mihomo 프록시 클라이언트.
+- **PassWall** — 다중 프로토콜 프록시 클라이언트.
+- **PassWall2** — PassWall 2세대.
+- **고급 제거** — 플러그인과 잔여물을 깊이 제거합니다.
+
+모든 플러그인은 이 저장소의 고정 `package` 릴리스에서 `.run` 설치 프로그램과
+대응하는 `.sha256` 파일을 선택한 가속 소스를 통해 다운로드합니다. 설치
+프로그램은 SHA-256 체크섬 검증을 통과한 뒤에만 실행됩니다.
+
+### 가속 소스 선택
+
+GitHub 다운로드 경로를 고를 수 있습니다: GitHub 직접 연결, 또는 아홉 가지
+가속 소스 중 하나 — `gh-proxy.com`, `git.yylx.win`, `gh.acmsz.top`,
+`gh.jjj.gv.uy`, `g.blfrp.cn`, `github.chenc.dev`, `g.z321.cc.cd`,
+`xsadwsd.kdns.fr`, `777.z321.cc.cd`. 이 목록은 OpenClash에 포함된 CDN
+목록에서 왔고, 각 항목은 실제 다운로드로 검증했습니다. 선택은 `uci`를 통해
+`/etc/config/zerowrt`에 영구 저장되며 플러그인 다운로드와 스크립트
+업데이트에 적용됩니다. 어떤 소스를 골라도 SHA-256 검증은変わ지 않습니다.
 
 ### 스크립트 업데이트
 
-이 저장소의 최신 GitHub 릴리스를 확인하고, 새 `zerowrt` 스크립트를
-다운로드해 릴리스의 `zerowrt.sha256`으로 검증합니다(필수 — 일치하지
-않으면 업데이트 중단). 이전 버전은 `zerowrt.bak`로 남고, 스크립트는
-원자적으로 교체됩니다.
+이 저장소의 최신 GitHub 릴리스를 확인하고, 선택한 가속 소스를 통해
+아키텍처에 맞는 새 바이너리(`zerowrt-x86_64` 또는 `zerowrt-arm64`)를
+다운로드해 대응하는 `.sha256` 파일로 검증합니다(필수 — 체크섬이 없거나
+일치하지 않으면 업데이트 중단). 이전 버전은 `zerowrt.bak`로 남고,
+바이너리는 원자적으로 교체됩니다.
+
+### 외관
+
+네 가지 스킨 — `jade`(기본값), `aurora`, `ember`, `graphite`. 다크/라이트는
+터미널을 따르고, 아이콘 세트는 `symbols`와 `ascii` 두 가지입니다. 스킨,
+다크/라이트, 아이콘은 외관 메뉴에서 바꾸거나 시작할 때 플래그와 환경
+변수로 지정할 수 있습니다(사용법 참조).
 
 ## 요구 사항
 
@@ -84,11 +126,12 @@ make package/setup-wizard/compile V=s
 
 패키지는 `/usr/bin/zerowrt`와 `/usr/bin/ZeroWrt` 심볼릭 링크를 설치합니다.
 
-최신 릴리스에서 스크립트를 수동으로 설치할 수도 있습니다.
+최신 릴리스에서 수동으로 설치할 수도 있습니다(`aarch64`에서는 대신
+`zerowrt-arm64`를 다운로드해 그 파일을 설치하세요).
 
 ```sh
 curl -fLO https://github.com/MinimaxFlora/setup-wizard/releases/latest/download/zerowrt-x86_64
-install -m 0755 zerowrt /usr/bin/zerowrt
+install -m 0755 zerowrt-x86_64 /usr/bin/zerowrt
 ln -sf zerowrt /usr/bin/ZeroWrt
 ```
 
@@ -104,8 +147,23 @@ zerowrt help       # 사용법
 ```
 
 마법사에서는 `↑`/`↓`(또는 `j`/`k`)로 이동하고 Enter로 확정, `q`로
-돌아갑니다. 숫자 키를 직접 눌러도 됩니다. TTY가 없으면 번호 입력으로
-대체됩니다. `NO_COLOR=1`로 색상을 끌 수 있습니다.
+돌아갑니다. 숫자 키를 직접 눌러도 됩니다. TTY가 없으면 전체 화면 UI를
+시작하지 않고 상태를 일반 텍스트로 출력하며 사용할 하위 명령을 안내합니다.
+
+외관은 시작할 때도 지정할 수 있습니다.
+
+```sh
+zerowrt --skin aurora --theme dark --icons ascii
+SETUP_WIZARD_SKIN=ember SETUP_WIZARD_THEME=light SETUP_WIZARD_ICONS=symbols zerowrt
+NO_COLOR=1 zerowrt   # 색상 끄기
+```
+
+`--skin`은 `jade`/`aurora`/`ember`/`graphite`, `--theme`은
+`dark`/`light`(기본값은 터미널을 따름), `--icons`는 `symbols`/`ascii`를
+받습니다. 대응하는 환경 변수는 `SETUP_WIZARD_SKIN`, `SETUP_WIZARD_THEME`,
+`SETUP_WIZARD_ICONS`, `NO_COLOR`입니다. 레이아웃 확인에는
+`zerowrt --render --width 100 --height 36`으로 한 프레임만 렌더링하고
+종료할 수 있습니다.
 
 > [!WARNING]
 > LAN, 포트, WAN 변경을 적용하면 연결이 끊깁니다. 120초 안에 새 주소로
@@ -117,16 +175,23 @@ zerowrt help       # 사용법
 ```sh
 gofmt -l cmd internal
 go vet ./...
-go test ./...
+staticcheck ./...
+go test -race ./...
+CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -mod=vendor -trimpath -o /tmp/zerowrt-x86_64 ./cmd/zerowrt
+CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -mod=vendor -trimpath -o /tmp/zerowrt-arm64 ./cmd/zerowrt
+go mod tidy && go mod vendor && git diff --exit-code -- go.mod go.sum vendor
+shellcheck scripts/*.sh
 ```
 
-아키텍처, 각 메뉴 항목 뒤의 `uci` 변경, 롤백 메커니즘, 업데이트 흐름은
-[docs/design.md](docs/design.md)를 참조하세요. 기여를 환영합니다 — 먼저
-[CONTRIBUTING.md](CONTRIBUTING.md)를 읽어 주세요.
+CI에서는 추가로 `Makefile` 패키지 버전과 코드 속 버전이 일치하는지도
+확인합니다. 아키텍처, 각 메뉴 항목 뒤의 `uci` 변경, 롤백 메커니즘,
+업데이트 흐름은 [docs/design.md](docs/design.md)를 참조하세요. 기여를
+환영합니다 — 먼저 [CONTRIBUTING.md](CONTRIBUTING.md)를 읽어 주세요.
 
 ## 라이선스
 
-[MIT](LICENSE) © MinimaxFlora
+[MIT](LICENSE) © MinimaxFlora. UI 코드는 같은 작성자의 EasySB에서
+가져와 수정한 것입니다.
 
 이 프로젝트가 도움이 되었다면 [Ko-fi](https://ko-fi.com/minimaxflora)에서
 후원을 고려해 주세요.

@@ -6,11 +6,18 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
 ZeroWrt ターミナル設定ウィザード：ZeroWrt ルーターの初回設定を行う、
-メニュー駆動の対話型シェルツールです。LuCI を開く必要はありません。
-シェルで `zerowrt`（または `ZeroWrt`）を実行すると、基本設定、ネットワーク、
-プラグイン、そしてウィザード自体の更新まで、すべて `uci` 経由で設定できます。
+対話型のフルスクリーン TUI です。LuCI を開く必要はありません。ターミナルで
+`zerowrt`（または `ZeroWrt`）を実行すると、基本設定、ネットワーク、
+プラグイン、ダウンロード加速ソース、ウィザード自体の更新、そして外観まで、
+すべての設定変更を `uci` 経由で行えます。v2.1.0 から、UI は同じ作者
+（MinimaxFlora）の別プロジェクト EasySB の UI コンポーネントとスタイルを
+使っています。
 
 ## 機能
+
+メインメニューは 6 項目です：**基本設定**、**ネットワーク設定**、
+**プラグインマーケット**、**加速ソース選択**、**スクリプト更新**、
+**外観**。
 
 ### 基本設定
 
@@ -29,14 +36,28 @@ ZeroWrt ターミナル設定ウィザード：ZeroWrt ルーターの初回設�
 
 - **LAN** — IP アドレス、ネットマスク、任意のゲートウェイ（メインルーター
   モードでは空欄）。アドレスは OpenWrt 25.12 が要求する CIDR リスト形式で
-  書き込まれます。
+  書き込まれます。ゲートウェイは LAN アドレスと同じサブネットでなければ
+  ならず、`/0` と `/32` のプレフィックスは拒否されます。変更しない場合は
+  既存のプレフィックスが保持されます。
 - **ポート割り当て** — どの物理ポートを WAN にするか（サイドルーターの
   場合は `none`）を選び、残りは `br-lan` ブリッジに参加します。LAN ポートは
-  常に最低 1 つ残ります。
+  常に最低 1 つ残ります。DSA 命名（`lan1`–`lan4`、`wan`、`sfp-lan` など）と
+  `eth*`/`en*` 命名に対応し、VLAN、ブリッジ、その他の仮想インターフェースは
+  除外されます。`br-lan` ブリッジデバイスが見つからない場合や
+  `bridge-vlan` トポロジが存在する場合は、推測せず、理由を示して中止します。
 - **WAN モード** — DHCP、PPPoE（ダイヤルアップ回線で IPv6 が使えるよう、
   `@wan` 上の `wan6` を明示的に設定）、またはサイドルーター／ゲートウェイ
-  モード（LAN ゲートウェイ + DNS、LAN の DHCP 無効化、任意のファイア
-  ウォール masq）。
+  モード。DHCP、PPPoE、サイドルーター間を切り替えると、前のモードの残りが
+  片付けられます。PPPoE パスワードがエラーメッセージに現れることはなく、
+  `uci` 書き込みに失敗した場合はステージ済みの変更が取り消されます。
+- **サイドルーターの詳細** — LAN ゲートウェイ + DNS、WAN なし、そして
+  ローカルの DHCPv4/DHCPv6/RA/NDP と `ip6assign` を完全に無効化し、
+  メインルーターだけがアドレス配布者になります。この場合、クライアントの
+  ゲートウェイと DNS はサイドルーターの IP を指す必要があります——
+  クライアント側で設定するか、メインルーターの DHCP で配布してください。
+  代わりにこの機器自身の DHCP サービスを残す場合、それはこの機器を
+  クライアントのゲートウェイと DNS として配布します。その際は競合を避ける
+  ため、メインルーターの DHCP を無効化しなければなりません。
 - **IPv6 のオン／オフ** — `wan6` の DHCPv6 と LAN の RA/DHCPv6 サーバーを
   まとめて切り替えます。
 - **接続確認** — ゲートウェイ、外部 IP、DNS、HTTPS を確認します。
@@ -44,28 +65,54 @@ ZeroWrt ターミナル設定ウィザード：ZeroWrt ルーターの初回設�
   それを使います。
 
 ネットワーク変更は **120 秒の自動ロールバック**で保護されます。適用前に
-`network`、`dhcp`、`firewall` の設定がバックアップされ、時間内に新しい設定を
-確認しない場合——ウィザード内での確認、または再接続後に `zerowrt keep` を
-実行——以前の設定が復元され、サービスが再起動します。そのため SSH が
-切れても、ルーターから永久に締め出されることはありません。
+`network`、`dhcp`、`firewall` の設定がバックアップされ（バックアップは
+権限 `0600`）、時間内に新しい設定を確認しない場合——ウィザード内での確認、
+または再接続後に `zerowrt keep` を実行——以前の設定が復元され、サービスが
+再起動します。ロールバック watcher は独立した `setsid` バックグラウンド
+プロセスなので、ウィザードが終了しても SSH が切れても動作します。複数回の
+適用は世代で区別されるため、古い確認が新しいロールバックを誤って取り消す
+ことはありません。そのため SSH が切れても、ルーターから永久に締め出される
+ことはありません。
 
 ### プラグインマーケット
 
-- **OpenBox** — [liandu2024/Open-Box](https://github.com/liandu2024/Open-Box)
-  から最新の `x64`/`arm64` `.apk` をダウンロードし、リリースにチェックサムが
-  あれば SHA-256 を検証して、依存関係の `kmod-tun`（利用可能なら
-  `kmod-nft-queue` も）をインストールします。
-- **AdGuardHome** — プラグインリポジトリから `luci-app-adguardhome` を
-  インストールします。
-- **高度なアンインストール** — このリポジトリの別途 `package` リリースから
-  `luci-app-uninstall.run` インストーラーをダウンロードして実行します。
+- **AdGuardHome** — DNS 広告フィルタリング。
+- **OpenClash** — Clash プロキシクライアント。
+- **Nikki** — Mihomo プロキシクライアント。
+- **PassWall** — マルチプロトコルプロキシクライアント。
+- **PassWall2** — PassWall の第 2 世代。
+- **高度なアンインストール** — プラグインとその残りを深く削除します。
+
+すべてのプラグインは、このリポジトリの固定 `package` リリースから `.run`
+インストーラーと対応する `.sha256` ファイルを、選択した加速ソース経由で
+ダウンロードします。インストーラーは SHA-256 チェックサムの検証に合格した
+場合にのみ実行されます。
+
+### 加速ソース選択
+
+GitHub ダウンロードの経路を選べます：GitHub への直接接続、または 9 つの
+加速ソースのいずれか——`gh-proxy.com`、`git.yylx.win`、`gh.acmsz.top`、
+`gh.jjj.gv.uy`、`g.blfrp.cn`、`github.chenc.dev`、`g.z321.cc.cd`、
+`xsadwsd.kdns.fr`、`777.z321.cc.cd`。このリストは OpenClash 同梱の CDN
+リスト由来で、各項目は実際のダウンロードで検証済みです。選択は `uci` 経由で
+`/etc/config/zerowrt` に永続化され、プラグインのダウンロードとスクリプト
+更新に適用されます。どのソースを選んでも SHA-256 検証は変わりません。
 
 ### スクリプト更新
 
-このリポジトリの最新 GitHub リリースを確認し、新しい `zerowrt` スクリプトを
-ダウンロードして、リリースの `zerowrt.sha256` で検証します（必須——不一致の
-場合は更新を中止）。旧バージョンは `zerowrt.bak` として残り、スクリプトは
-アトミックに置き換えられます。
+このリポジトリの最新 GitHub リリースを確認し、選択した加速ソース経由で
+アーキテクチャに合った新しいバイナリ（`zerowrt-x86_64` または
+`zerowrt-arm64`）をダウンロードして、対応する `.sha256` ファイルで
+検証します（必須——チェックサムがない場合や不一致の場合は更新を中止）。
+旧バージョンは `zerowrt.bak` として残り、バイナリはアトミックに
+置き換えられます。
+
+### 外観
+
+4 つのスキン——`jade`（デフォルト）、`aurora`、`ember`、`graphite`。
+ダーク／ライトはターミナルに追従し、アイコンセットは `symbols` と `ascii`
+の 2 種類です。スキン、ダーク／ライト、アイコンは外観メニューで切り替える
+ほか、起動時にフラグや環境変数でも指定できます（「使い方」を参照）。
 
 ## 動作要件
 
@@ -88,11 +135,13 @@ make package/setup-wizard/compile V=s
 パッケージは `/usr/bin/zerowrt` と `/usr/bin/ZeroWrt` シンボリックリンクを
 インストールします。
 
-最新リリースからスクリプトを手動でインストールすることもできます。
+最新リリースから手動でインストールすることもできます（`aarch64` の場合は
+代わりに `zerowrt-arm64` をダウンロードしてそのファイルをインストール
+してください）。
 
 ```sh
 curl -fLO https://github.com/MinimaxFlora/setup-wizard/releases/latest/download/zerowrt-x86_64
-install -m 0755 zerowrt /usr/bin/zerowrt
+install -m 0755 zerowrt-x86_64 /usr/bin/zerowrt
 ln -sf zerowrt /usr/bin/ZeroWrt
 ```
 
@@ -108,8 +157,24 @@ zerowrt help       # 使い方
 ```
 
 ウィザードでは `↑`/`↓`（または `j`/`k`）で移動し、Enter で確定、`q` で
-戻ります。数字キーを直接押すこともできます。TTY がない場合は番号入力に
-フォールバックします。`NO_COLOR=1` で色を無効化できます。
+戻ります。数字キーを直接押すこともできます。TTY がない場合はフルスクリーン
+UI を起動せず、ステータスをプレーンテキストで表示し、使うべきサブコマンドを
+案内します。
+
+外観は起動時にも指定できます。
+
+```sh
+zerowrt --skin aurora --theme dark --icons ascii
+SETUP_WIZARD_SKIN=ember SETUP_WIZARD_THEME=light SETUP_WIZARD_ICONS=symbols zerowrt
+NO_COLOR=1 zerowrt   # 色を無効化
+```
+
+`--skin` は `jade`/`aurora`/`ember`/`graphite`、`--theme` は
+`dark`/`light`（デフォルトはターミナルに追従）、`--icons` は
+`symbols`/`ascii` を取ります。対応する環境変数は `SETUP_WIZARD_SKIN`、
+`SETUP_WIZARD_THEME`、`SETUP_WIZARD_ICONS`、`NO_COLOR` です。レイアウト
+確認には `zerowrt --render --width 100 --height 36` で 1 フレームだけ
+描画して終了できます。
 
 > [!WARNING]
 > LAN、ポート、WAN の変更を適用すると接続が切れます。120 秒以内に新しい
@@ -121,17 +186,24 @@ zerowrt help       # 使い方
 ```sh
 gofmt -l cmd internal
 go vet ./...
-go test ./...
+staticcheck ./...
+go test -race ./...
+CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -mod=vendor -trimpath -o /tmp/zerowrt-x86_64 ./cmd/zerowrt
+CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -mod=vendor -trimpath -o /tmp/zerowrt-arm64 ./cmd/zerowrt
+go mod tidy && go mod vendor && git diff --exit-code -- go.mod go.sum vendor
+shellcheck scripts/*.sh
 ```
 
-アーキテクチャ、各メニュー項目の背後にある `uci` の変更、ロールバックの
-仕組み、更新フローについては [docs/design.md](docs/design.md) を参照して
-ください。コントリビューション歓迎です。まず
-[CONTRIBUTING.md](CONTRIBUTING.md) をお読みください。
+CI ではさらに、`Makefile` のパッケージバージョンとコード内のバージョンが
+一致するかも確認します。アーキテクチャ、各メニュー項目の背後にある `uci`
+の変更、ロールバックの仕組み、更新フローについては
+[docs/design.md](docs/design.md) を参照してください。コントリビューション
+歓迎です。まず [CONTRIBUTING.md](CONTRIBUTING.md) をお読みください。
 
 ## ライセンス
 
-[MIT](LICENSE) © MinimaxFlora
+[MIT](LICENSE) © MinimaxFlora。UI コードは、同じ作者の EasySB から
+改変したものです。
 
 このプロジェクトが役に立ったら、[Ko-fi](https://ko-fi.com/minimaxflora)
 でのサポートをご検討ください。

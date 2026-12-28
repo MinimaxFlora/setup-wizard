@@ -1,0 +1,105 @@
+// SPDX-License-Identifier: MIT
+package system
+
+import (
+	"context"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+func TestArchTag(t *testing.T) {
+	cases := map[string]string{
+		"x86_64": "x64", "amd64": "x64",
+		"aarch64_cortex-a53": "arm64", "arm64": "arm64",
+	}
+	for raw, want := range cases {
+		got, err := ArchTag(raw)
+		if err != nil || got != want {
+			t.Fatalf("ArchTag(%q) = %q, %v; want %q", raw, got, err, want)
+		}
+	}
+	if _, err := ArchTag("mipsel_24kc"); err == nil {
+		t.Fatal("ArchTag(mips) should fail")
+	}
+	if asset, err := SelfUpdateAsset("aarch64_generic"); err != nil || asset != "zerowrt-arm64" {
+		t.Fatalf("asset = %q, %v", asset, err)
+	}
+}
+
+func TestIsPortName(t *testing.T) {
+	for _, ok := range []string{"eth0", "eth1", "lan1", "lan4", "wan", "sfp-lan", "sfp-wan", "enp3s0"} {
+		if !IsPortName(ok) {
+			t.Errorf("%s should be a port", ok)
+		}
+	}
+	for _, bad := range []string{"eth0.1", "br-lan", "veth0", "tun0", "wg0", "wlan0", "lo", "docker0", "ppp0"} {
+		if IsPortName(bad) {
+			t.Errorf("%s should not be a port", bad)
+		}
+	}
+}
+
+func TestSectionByName(t *testing.T) {
+	show := "network.@device[0]=device\nnetwork.@device[0].name='br-lan'\n" +
+		"firewall.lan=zone\nfirewall.lan.name='lan'\n" +
+		"firewall.@zone[1]=zone\nfirewall.@zone[1].name='wan'\n"
+	if got := SectionByName(show, "network", "device", "br-lan"); got != "@device[0]" {
+		t.Fatalf("bridge = %q", got)
+	}
+	if got := SectionByName(show, "firewall", "zone", "lan"); got != "lan" {
+		t.Fatalf("named zone = %q", got)
+	}
+	if got := SectionByName(show, "firewall", "zone", "wan"); got != "@zone[1]" {
+		t.Fatalf("anon zone = %q", got)
+	}
+	if got := SectionByName(show, "firewall", "zone", "guest"); got != "" {
+		t.Fatalf("missing zone = %q", got)
+	}
+}
+
+func TestForwardingExists(t *testing.T) {
+	show := "firewall.@forwarding[0].src='lan'\nfirewall.@forwarding[0].dest='wan'\n"
+	if !ForwardingExists(show) {
+		t.Fatal("forwarding not detected")
+	}
+	if ForwardingExists("firewall.@forwarding[0].src='lan'\n") {
+		t.Fatal("half forwarding must not count")
+	}
+}
+
+func TestRedact(t *testing.T) {
+	sys := New()
+	_, err := sys.Run(context.Background(), "false", "set", "network.wan.password=secret123")
+	if err == nil || strings.Contains(err.Error(), "secret123") {
+		t.Fatalf("secret leaked in error: %v", err)
+	}
+	if !strings.Contains(err.Error(), "password=***") {
+		t.Fatalf("redaction missing: %v", err)
+	}
+}
+
+func TestVerifySHA256(t *testing.T) {
+	dir := t.TempDir()
+	file := filepath.Join(dir, "a.run")
+	if err := os.WriteFile(file, []byte("hello"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	sum, err := SHA256File(file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(file+".sha256", []byte(sum+"  a.run\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := VerifySHA256(file, file+".sha256"); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(file, []byte("tampered"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := VerifySHA256(file, file+".sha256"); err == nil {
+		t.Fatal("tampered file must fail verification")
+	}
+}

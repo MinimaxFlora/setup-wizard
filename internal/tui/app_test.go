@@ -1,0 +1,99 @@
+// SPDX-License-Identifier: MIT
+// Adapted from EasySB (github.com/MinimaxFlora/EasySB), same author.
+package tui
+
+import (
+	"context"
+	"os"
+	"path/filepath"
+	"regexp"
+	"strings"
+	"testing"
+
+	tea "charm.land/bubbletea/v2"
+	"charm.land/lipgloss/v2"
+
+	"github.com/MinimaxFlora/setup-wizard/internal/features"
+	"github.com/MinimaxFlora/setup-wizard/internal/system"
+)
+
+var ansi = regexp.MustCompile("\x1b\\[[0-9;]*m")
+
+func testApp(t *testing.T) *App {
+	t.Helper()
+	root := t.TempDir()
+	for _, p := range []string{"eth0", "eth1"} {
+		if err := os.MkdirAll(filepath.Join(root, "sys/class/net", p), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	sys := system.New()
+	sys.Root = root
+	sys.StateDir = filepath.Join(root, "state")
+	sys.Exec = func(ctx context.Context, stdin, name string, args ...string) (string, error) {
+		return "", nil
+	}
+	return New(sys, features.New(sys), Options{})
+}
+
+func TestSnapshotFitsTerminal(t *testing.T) {
+	a := testApp(t)
+	a.status = system.Status{Firmware: "25.12", LANNet: "10.0.0.1/24", WANProto: "dhcp", Arch: "x86_64"}
+	a.ready = true
+	for _, size := range [][2]int{{100, 36}, {80, 24}, {60, 20}, {40, 15}} {
+		frame := a.Snapshot(size[0], size[1])
+		lines := strings.Split(frame, "\n")
+		if len(lines) > size[1] {
+			t.Errorf("%dx%d: %d lines", size[0], size[1], len(lines))
+		}
+		for _, line := range lines {
+			if w := lipgloss.Width(line); w > size[0] {
+				t.Errorf("%dx%d: line width %d: %q", size[0], size[1], w, ansi.ReplaceAllString(line, ""))
+			}
+		}
+		if !strings.Contains(ansi.ReplaceAllString(frame, ""), "主菜单") {
+			t.Errorf("%dx%d: menu missing", size[0], size[1])
+		}
+	}
+}
+
+func TestNavigationAndQuit(t *testing.T) {
+	a := testApp(t)
+	a.Update(tea.WindowSizeMsg{Width: 100, Height: 36})
+	if !a.View().AltScreen {
+		t.Fatal("view must be alt-screen")
+	}
+	a.Update(tea.KeyPressMsg(tea.Key{Code: tea.KeyDown}))
+	a.Update(tea.KeyPressMsg(tea.Key{Code: tea.KeyEnter}))
+	if len(a.stack) != 2 {
+		t.Fatalf("enter should push submenu, stack=%d", len(a.stack))
+	}
+	a.Update(tea.KeyPressMsg(tea.Key{Code: tea.KeyEscape}))
+	if len(a.stack) != 1 {
+		t.Fatal("esc should pop")
+	}
+	_, cmd := a.Update(tea.KeyPressMsg(tea.Key{Code: 'q', Text: "q"}))
+	if cmd == nil {
+		t.Fatal("q should quit")
+	}
+}
+
+func TestFormValidationKeepsOpen(t *testing.T) {
+	a := testApp(t)
+	a.Update(tea.WindowSizeMsg{Width: 100, Height: 36})
+	a.resetPasswordAction()
+	if a.form == nil {
+		t.Fatal("form should open")
+	}
+	for _, r := range "abc" {
+		a.Update(tea.KeyPressMsg(tea.Key{Code: r, Text: string(r)}))
+	}
+	a.Update(tea.KeyPressMsg(tea.Key{Code: tea.KeyEnter}))
+	for _, r := range "xyz" {
+		a.Update(tea.KeyPressMsg(tea.Key{Code: r, Text: string(r)}))
+	}
+	a.Update(tea.KeyPressMsg(tea.Key{Code: tea.KeyEnter}))
+	if a.form == nil || a.form.err == "" {
+		t.Fatal("mismatched passwords must keep the form open with an error")
+	}
+}
