@@ -58,6 +58,9 @@ func TestPalettesHaveDistinctIDs(t *testing.T) {
 }
 
 func TestDetectSelectsPalette(t *testing.T) {
+	// Pin a capable terminal so CI's dumb/C-locale env cannot flip the default.
+	t.Setenv("TERM", "xterm-256color")
+	t.Setenv("LANG", "zh_CN.UTF-8")
 	cases := map[string]string{
 		"":          "symbols",
 		"1":         "symbols",
