@@ -366,10 +366,12 @@ Restoring feeds rebuilds `/etc/apk/repositories.d/distfeeds.list`:
 
 ## Plugin market
 
-The market offers AdGuardHome, Advanced uninstall, iStore (arch-generic `luci-app-store.run`), and
-QuickStart (`luci-app-quickstart-x86_64.run`, x86_64 only: on other
-architectures the entry is shown with an unsupported note and cannot
-install; `AssetFor` refuses before any download). Post-install
+The market offers AdGuardHome, Advanced uninstall, iStore, and QuickStart.
+iStore and QuickStart ship per-architecture assets
+(`luci-app-store-<arch>.run`, `luci-app-quickstart-<arch>.run`) for
+x86_64 and aarch64_generic only: on other architectures the entry is
+shown with an unsupported note and cannot install; `AssetFor` refuses
+before any download. Post-install
 verification is `apk info -e luci-app-<id>` for every plugin. (OpenBox is not offered: it is closed-source and
 not distributed.) Every plugin follows the same flow:
 

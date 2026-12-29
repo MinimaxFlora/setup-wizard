@@ -85,30 +85,36 @@ func TestPluginMarketStoreAndQuickStart(t *testing.T) {
 	for _, p := range Plugins {
 		byID[p.ID] = p
 	}
-	store, ok := byID["store"]
-	if !ok || store.Asset != "luci-app-store.run" {
-		t.Fatalf("iStore market entry wrong: %+v", store)
-	}
-	if asset, err := store.AssetFor("aarch64_cortex-a53"); err != nil || asset != "luci-app-store.run" {
-		t.Errorf("iStore is arch-generic: %s %v", asset, err)
-	}
-	qs, ok := byID["quickstart"]
-	if !ok || qs.ArchOnly != "x86_64" {
-		t.Fatalf("QuickStart market entry wrong: %+v", qs)
-	}
-	if asset, err := qs.AssetFor("x86_64"); err != nil || asset != "luci-app-quickstart-x86_64.run" {
-		t.Errorf("QuickStart x86_64 asset: %s %v", asset, err)
-	}
-	for _, arch := range []string{"aarch64_generic", "aarch64_cortex-a53", "arm_cortex-a7"} {
-		if _, err := qs.AssetFor(arch); err == nil {
-			t.Errorf("QuickStart must refuse %s", arch)
+	for id, prefix := range map[string]string{"store": "luci-app-store-", "quickstart": "luci-app-quickstart-"} {
+		pl, ok := byID[id]
+		if !ok {
+			t.Fatalf("%s missing from market", id)
 		}
-		if qs.Supported(arch) {
-			t.Errorf("QuickStart Supported(%s) = true", arch)
+		for _, arch := range []string{"x86_64", "aarch64_generic"} {
+			want := prefix + arch + ".run"
+			if asset, err := pl.AssetFor(arch); err != nil || asset != want {
+				t.Errorf("%s %s asset = %q, %v; want %q", id, arch, asset, err, want)
+			}
+			if !pl.Supported(arch) {
+				t.Errorf("%s Supported(%s) = false", id, arch)
+			}
 		}
-	}
-	if !qs.Supported("x86_64") || !qs.Supported("") {
-		t.Error("QuickStart must support x86_64 and unknown arch probe")
+		for _, arch := range []string{"aarch64_cortex-a53", "arm_cortex-a7", "mips_24kc", ""} {
+			if _, err := pl.AssetFor(arch); err == nil {
+				t.Errorf("%s must refuse %q", id, arch)
+			}
+		}
+		for _, arch := range []string{"aarch64_cortex-a53", "arm_cortex-a7"} {
+			if pl.Supported(arch) {
+				t.Errorf("%s Supported(%s) = true", id, arch)
+			}
+		}
+		if !pl.Supported("") {
+			t.Errorf("%s must not refuse unknown arch probe in menu", id)
+		}
+		if pl.ArchList() != "x86_64 / aarch64_generic" {
+			t.Errorf("%s ArchList = %q", id, pl.ArchList())
+		}
 	}
 }
 
@@ -117,7 +123,7 @@ func TestCheckSpaceRefusesWhenOverlayTooSmall(t *testing.T) {
 	sys := &system.System{Root: t.TempDir(), FreeBytes: func(string) (uint64, error) { return 10 << 20, nil }}
 	svc := &Service{Sys: sys, Tr: i18n.New("en")}
 	p := Plugins[3] // QuickStart, largest estimate
-	if err := svc.checkSpace(p); err == nil || !strings.Contains(svc.Tr.Format(err), "41") {
+	if err := svc.checkSpace(p); err == nil || !strings.Contains(svc.Tr.Format(err), "49") {
 		t.Fatalf("expected no-space error with need, got %v", err)
 	}
 	sys.FreeBytes = func(string) (uint64, error) { return 1 << 30, nil }

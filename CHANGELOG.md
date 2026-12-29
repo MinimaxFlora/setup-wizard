@@ -72,8 +72,9 @@ new version tags. Entries below record the full v1.0.0 feature set.
   recovered with **Restore default network configuration**, which returns
   network/dhcp/firewall to the official OpenWrt default structure (LAN at
   ZeroWrt's factory 10.0.0.1/24).
-- Plugin market: AdGuardHome, Advanced uninstall, iStore (all architectures) and QuickStart
-  (x86_64 only, shown but not installable elsewhere), all installed
+- Plugin market: AdGuardHome, Advanced uninstall, iStore and QuickStart
+  (both x86_64 and aarch64_generic only, shown but not installable
+  elsewhere), all installed
   through SHA-256-verified `.run`
   packages from the fixed `package` release.
 - Acceleration-source picker (probe-verified sources) for plugin downloads and self-update; checksum verification is

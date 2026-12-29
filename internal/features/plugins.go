@@ -25,8 +25,9 @@ type Plugin struct {
 	Name  string
 	Desc  string
 	Asset string
-	// ArchOnly restricts the plugin to one architecture (e.g. x86_64).
-	ArchOnly string
+	// ArchAssets maps a supported architecture to its .run asset; nil
+	// means one arch-generic Asset for every architecture.
+	ArchAssets map[string]string
 	// NeedMiB estimates overlay space for download, unpack and install:
 	// roughly 3x the largest .run asset, floored at 8 MiB for feed deps.
 	NeedMiB uint64
@@ -45,13 +46,32 @@ func (p Plugin) DisplayName(tr *i18n.Bundle) string {
 
 // Supported reports whether the plugin may install on arch; empty arch is unknown, not a refusal.
 func (p Plugin) Supported(arch string) bool {
-	return p.ArchOnly == "" || arch == "" || arch == p.ArchOnly
+	if p.ArchAssets == nil || arch == "" {
+		return true
+	}
+	_, ok := p.ArchAssets[arch]
+	return ok
+}
+
+// ArchList names the supported architectures for the refusal message.
+func (p Plugin) ArchList() string {
+	archs := make([]string, 0, len(p.ArchAssets))
+	for _, arch := range []string{"x86_64", "aarch64_generic"} {
+		if _, ok := p.ArchAssets[arch]; ok {
+			archs = append(archs, arch)
+		}
+	}
+	return strings.Join(archs, " / ")
 }
 
 // AssetFor returns the .run asset, refusing architectures the plugin does not support.
 func (p Plugin) AssetFor(arch string) (string, error) {
-	if p.ArchOnly != "" && arch != p.ArchOnly {
-		return "", i18n.Errf("plugin.arch_only", p.Name, p.ArchOnly, arch)
+	if p.ArchAssets != nil {
+		asset, ok := p.ArchAssets[arch]
+		if !ok {
+			return "", i18n.Errf("plugin.arch_only", p.Name, p.ArchList(), arch)
+		}
+		return asset, nil
 	}
 	return p.Asset, nil
 }
@@ -60,8 +80,8 @@ func (p Plugin) AssetFor(arch string) (string, error) {
 var Plugins = []Plugin{
 	{ID: "adguardhome", Name: "AdGuardHome", Desc: "plugin.adguardhome.desc", Asset: "luci-app-adguardhome.run", NeedMiB: 8},
 	{ID: "uninstall", Name: "plugin.uninstall.name", Desc: "plugin.uninstall.desc", Asset: "luci-app-uninstall.run", NeedMiB: 14},
-	{ID: "store", Name: "iStore", Desc: "plugin.store.desc", Asset: "luci-app-store.run", NeedMiB: 8},
-	{ID: "quickstart", Name: "QuickStart", Desc: "plugin.quickstart.desc", Asset: "luci-app-quickstart-x86_64.run", ArchOnly: "x86_64", NeedMiB: 41},
+	{ID: "store", Name: "iStore", Desc: "plugin.store.desc", NeedMiB: 10, ArchAssets: map[string]string{"x86_64": "luci-app-store-x86_64.run", "aarch64_generic": "luci-app-store-aarch64_generic.run"}},
+	{ID: "quickstart", Name: "QuickStart", Desc: "plugin.quickstart.desc", NeedMiB: 49, ArchAssets: map[string]string{"x86_64": "luci-app-quickstart-x86_64.run", "aarch64_generic": "luci-app-quickstart-aarch64_generic.run"}},
 }
 
 // PreparePlugin downloads and checksum-verifies a .run without executing it.

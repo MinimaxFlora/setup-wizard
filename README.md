@@ -99,8 +99,8 @@ already-bound WAN port and never asks about ports.
 
 - **AdGuardHome** — DNS ad filtering.
 - **Advanced uninstall** — deep removal of plugins and their leftovers.
-- **iStore** — app store (all architectures).
-- **QuickStart** — home dashboard (x86_64 only; shown but not installable on other architectures).
+- **iStore** — app store (x86_64 and aarch64_generic only; shown but not installable on other architectures).
+- **QuickStart** — home dashboard (x86_64 and aarch64_generic only; shown but not installable on other architectures).
 
 Every plugin is downloaded as a `.run` installer plus its `.sha256` file
 from this repository's fixed `package` release, through the selected

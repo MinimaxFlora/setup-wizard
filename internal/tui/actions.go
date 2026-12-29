@@ -522,12 +522,12 @@ func (a *App) pluginMenu() *menu {
 		plugin := p
 		desc := a.t(plugin.Desc)
 		if !plugin.Supported(a.status.Arch) {
-			// Shown but not installable, so users learn it exists for x86_64 only.
-			desc += " (" + a.t("plugin.arch_only", plugin.DisplayName(a.tr), plugin.ArchOnly, a.status.Arch) + ")"
+			// Shown but not installable, so users learn which architectures it supports.
+			desc += " (" + a.t("plugin.arch_only", plugin.DisplayName(a.tr), plugin.ArchList(), a.status.Arch) + ")"
 			items = append(items, item{icon: "Tool", label: plugin.DisplayName(a.tr), desc: desc,
 				action: func(a *App) tea.Cmd {
 					a.report = &reportModel{title: plugin.DisplayName(a.tr),
-						body: a.t("plugin.arch_only", plugin.DisplayName(a.tr), plugin.ArchOnly, a.status.Arch), isErr: true}
+						body: a.t("plugin.arch_only", plugin.DisplayName(a.tr), plugin.ArchList(), a.status.Arch), isErr: true}
 					return nil
 				}})
 			continue
