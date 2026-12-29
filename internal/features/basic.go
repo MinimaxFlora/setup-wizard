@@ -10,8 +10,7 @@ import (
 	"github.com/MinimaxFlora/setup-wizard/internal/i18n"
 )
 
-// ResetPassword sets the root password via stdin so it never appears in
-// the process argument list.
+// ResetPassword passes the password via stdin so it never appears in argv.
 func (s *Service) ResetPassword(ctx context.Context, password string) (string, error) {
 	if password == "" {
 		return "", i18n.Errf("password.empty")
@@ -23,7 +22,6 @@ func (s *Service) ResetPassword(ctx context.Context, password string) (string, e
 	return s.T("password.updated"), nil
 }
 
-// FactoryReset wipes the overlay and reboots; LAN returns to 10.0.0.1.
 func (s *Service) FactoryReset(ctx context.Context) (string, error) {
 	if _, err := s.Sys.Run(ctx, "firstboot", "-y"); err != nil {
 		return "", err
@@ -44,8 +42,7 @@ func (s *Service) otaAvailable() error {
 	return nil
 }
 
-// FirmwareCheck asks the ZeroWrt OTA tool whether an update exists.
-// Unparseable output is an error, never reported as "already latest".
+// FirmwareCheck treats unparseable OTA output as an error, never as "already latest".
 func (s *Service) FirmwareCheck(ctx context.Context) (string, bool, error) {
 	if err := s.otaAvailable(); err != nil {
 		return "", false, err
@@ -66,7 +63,6 @@ func (s *Service) FirmwareCheck(ctx context.Context) (string, bool, error) {
 	return out, false, i18n.Errf("firmware.ota_no_field")
 }
 
-// FirmwareApply downloads and flashes firmware, keeping configuration.
 func (s *Service) FirmwareApply(ctx context.Context) (string, error) {
 	if err := s.otaAvailable(); err != nil {
 		return "", err

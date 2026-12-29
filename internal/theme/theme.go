@@ -1,8 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Adapted from EasySB (github.com/MinimaxFlora/EasySB), same author.
-// Package theme is the panel's appearance: four complete skins, each with a dark and a
-// light palette, the geometry a skin is allowed to choose, and the small rendering
-// helpers every screen draws its boxes and columns with.
+// Package theme provides skins, palettes, and rendering helpers for the panel.
 package theme
 
 import (
@@ -13,11 +11,7 @@ import (
 	"github.com/charmbracelet/x/ansi"
 )
 
-// Palette is one resolved set of colors. The first group predates the skins;
-// the second group is what the card-based screens use. TextFaint is tertiary
-// text (group headings, units), the two borders separate a resting card from a
-// focused one, Surface and SurfaceAlt fill tinted cards, and GradA/GradB are the
-// two stops of a header or meter gradient.
+// Palette is one resolved color set for card-based screens.
 type Palette struct {
 	Primary color.Color
 	Accent  color.Color
@@ -36,8 +30,7 @@ type Palette struct {
 	SurfaceAlt   color.Color
 	GradA        color.Color
 	GradB        color.Color
-	// BarFg is the ink for text sitting on a filled Primary bar, which is how a
-	// skin with the HeaderBar card header draws its titles.
+	// BarFg is text ink on a filled Primary bar (HeaderBar titles).
 	BarFg  color.Color
 	IsDark bool
 }
@@ -45,31 +38,25 @@ type Palette struct {
 // Dark is the default skin's dark palette.
 func Dark() Palette { return DefaultSkin().Dark }
 
-// Light is the default skin's light palette. The hues match Dark, but every
-// color is darkened so it stays readable on white: the dark palette's pastel
-// accents and near-white body text all but disappear there.
+// Light is the default skin's light palette, darkened to stay readable on white.
 func Light() Palette { return DefaultSkin().Light }
 
-// Bold renders s in bold and in the colour the caller picked, for a heading whose role
-// colour is decided at the call site rather than taken from the palette.
+// Bold renders s bold in a caller-picked colour, for headings coloured by role.
 func (p Palette) Bold(c color.Color, s string) string {
 	return lipgloss.NewStyle().Bold(true).Foreground(c).Render(s)
 }
 
-// Colored renders s in the colour the caller picked. It is the plain form of Bold, for
-// the places a weight change would say something that was not meant.
+// Colored renders s in a caller-picked colour without Bold's weight change.
 func (p Palette) Colored(c color.Color, s string) string {
 	return lipgloss.NewStyle().Foreground(c).Render(s)
 }
 
-// Dim renders secondary text: present, but not competing with the value beside it.
-// Faint is the step below it.
+// Dim renders secondary text; Faint is the step below it.
 func (p Palette) Dim(s string) string {
 	return lipgloss.NewStyle().Foreground(p.Muted).Render(s)
 }
 
-// Label renders the name of a field, which the accent colour marks as the thing being
-// asked for rather than the answer. Its pair is Value.
+// Label renders a field name in accent, marking the question rather than the answer.
 func (p Palette) Label(s string) string {
 	return lipgloss.NewStyle().Foreground(p.Accent).Bold(true).Render(s)
 }
@@ -79,17 +66,12 @@ func (p Palette) Value(s string) string {
 	return lipgloss.NewStyle().Foreground(p.Text).Render(s)
 }
 
-// SelectedRow paints one menu row as the selection cursor. The fill is the
-// palette's deep SelBg with near-white SelFg in dark skins (pale fill, dark
-// ink in light skins): a bright saturated bar would swallow the text on
-// terminals that downgrade truecolor, such as LuCI's ttyd.
+// SelectedRow uses a deep fill so text survives truecolor downgrade (e.g. LuCI ttyd).
 func (p Palette) SelectedRow(s string) string {
 	return lipgloss.NewStyle().Bold(true).Foreground(p.SelFg).Background(p.SelBg).Render(s)
 }
 
-// State renders a status word in the colour of its meaning: a warning, a success, or -
-// when it is neither - a failure, which is the reading an unknown state should not get
-// by accident.
+// State renders warn, else ok, else failure so unknown states never read as success.
 func (p Palette) State(s string, ok bool, warn bool) string {
 	switch {
 	case warn:
@@ -101,9 +83,7 @@ func (p Palette) State(s string, ok bool, warn bool) string {
 	}
 }
 
-// Truncate clips s to at most w display cells, appending an ellipsis. It is
-// ANSI-aware, so already-styled text can be clipped without leaving a dangling
-// escape sequence or counting it toward the width.
+// Truncate clips s to w display cells, ANSI-aware so styled text clips cleanly.
 func Truncate(s string, w int) string {
 	if w <= 0 {
 		return ""
@@ -114,9 +94,7 @@ func Truncate(s string, w int) string {
 	return ansi.Truncate(s, w, "…")
 }
 
-// Pad right-pads s with spaces to w display cells. Width is counted in cells rather
-// than runes, so a Chinese label holds the same column as a Latin one, and already
-// styled text is padded without its escape sequences being counted.
+// Pad right-pads s to w display cells, counting cells (not runes or ANSI) for width.
 func Pad(s string, w int) string {
 	if w <= 0 {
 		return s
@@ -128,10 +106,7 @@ func Pad(s string, w int) string {
 	return s + strings.Repeat(" ", pad)
 }
 
-// Box draws a framed card: the title set into the top rule and the content clipped and
-// padded inside, both to the same width so the right border stays in one column. It
-// returns the frame rather than writing it, so a screen composes it with the rest of a
-// page. A width below the frame's own minimum is raised to it rather than drawn wrong.
+// Box draws a framed card, raising sub-minimum widths instead of drawing them wrong.
 func Box(title, content string, width int, border color.Color, titleColor color.Color) string {
 	if width < 8 {
 		width = 8
@@ -159,8 +134,7 @@ func Box(title, content string, width int, border color.Color, titleColor color.
 	return top + "\n" + body.String() + bottom
 }
 
-// Center places s in the middle of a field of the given width, measuring styled
-// text with lipgloss so ANSI sequences do not skew the padding.
+// Center centers s in width, measuring styled text so ANSI does not skew padding.
 func Center(s string, width int) string {
 	if width <= 0 {
 		return s
@@ -188,8 +162,7 @@ func BottomRule(width int, c color.Color) string {
 	return lipgloss.NewStyle().Foreground(c).Render("╰" + strings.Repeat("─", width-2) + "╯")
 }
 
-// FrameLine wraps one body row in the panel's side borders, padding it to the
-// inner width so the right border stays aligned.
+// FrameLine wraps a body row in side borders, padded so the right border aligns.
 func FrameLine(s string, width int, c color.Color) string {
 	inner := width - 4
 	if inner < 0 {

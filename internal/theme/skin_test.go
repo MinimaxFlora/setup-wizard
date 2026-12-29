@@ -9,10 +9,7 @@ import (
 	"testing"
 )
 
-// TestSkinsAreComplete guards the contract a skin has to satisfy: the switcher
-// offers it, both terminal backgrounds are fully colourised, and the geometry is
-// sane. A half-filled palette would render as unreadable defaults at runtime,
-// which is exactly the kind of mistake a screenshot catches late.
+// TestSkinsAreComplete guards against half-filled palettes rendering as unreadable defaults.
 func TestSkinsAreComplete(t *testing.T) {
 	all := Skins()
 	if len(all) < 3 {
@@ -57,8 +54,7 @@ func TestSkinsAreComplete(t *testing.T) {
 	}
 }
 
-// TestSkinLettersResolve keeps the a/b/c/d shorthand in step with the order the
-// skins are offered in, which is what the switcher prints.
+// TestSkinLettersResolve keeps a/b/c/d shorthand in step with the switcher order.
 func TestSkinLettersResolve(t *testing.T) {
 	for i, s := range Skins() {
 		letter := string(rune('a' + i))
@@ -82,8 +78,7 @@ func TestSkinLettersResolve(t *testing.T) {
 	}
 }
 
-// TestDefaultSkinIsOffered catches the classic drift where DefaultSkin keeps
-// returning a look the switcher no longer lists.
+// TestDefaultSkinIsOffered catches DefaultSkin drifting out of the switcher list.
 func TestDefaultSkinIsOffered(t *testing.T) {
 	def := DefaultSkin()
 	for _, s := range Skins() {
@@ -94,8 +89,7 @@ func TestDefaultSkinIsOffered(t *testing.T) {
 	t.Fatalf("default skin %q is not in Skins()", def.ID)
 }
 
-// TestStyleCarriesSkinIdentity makes sure a resolved style still knows which look
-// it came from, which is what a diagnostics screen prints.
+// TestStyleCarriesSkinIdentity keeps skin identity for diagnostics output.
 func TestStyleCarriesSkinIdentity(t *testing.T) {
 	for _, s := range Skins() {
 		if got := s.Style(true); got.ID != s.ID || !got.Dark {
@@ -107,8 +101,7 @@ func TestStyleCarriesSkinIdentity(t *testing.T) {
 	}
 }
 
-// TestSelectedRowContrast is the ttyd screenshot regression: the
-// selected menu row must stay readable in every skin and background.
+// TestSelectedRowContrast is the ttyd regression: selected rows must stay readable.
 func TestSelectedRowContrast(t *testing.T) {
 	luminance := func(c color.Color) float64 {
 		r, g, b, _ := c.RGBA()

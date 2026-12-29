@@ -176,7 +176,6 @@ func TestMenuLayoutOrder(t *testing.T) {
 	if !strings.HasPrefix(basic.items[0].label, "语言") {
 		t.Errorf("basic settings must start with language: %q", basic.items[0].label)
 	}
-	// No duplicated entries across root and basic.
 	seen := map[string]bool{}
 	for _, it := range root.items {
 		seen[it.label] = true
@@ -217,7 +216,6 @@ func TestPortBindingToggle(t *testing.T) {
 	if !top.binding {
 		t.Fatal("binding menu flag missing")
 	}
-	// Toggle eth0 to WAN, then eth1: eth0 must visibly return to LAN.
 	a.togglePort("eth0")
 	if a.binding.wan != "eth0" {
 		t.Fatalf("wan=%q want eth0", a.binding.wan)
@@ -230,7 +228,6 @@ func TestPortBindingToggle(t *testing.T) {
 	if !strings.Contains(frame, "eth0  [LAN]") || !strings.Contains(frame, "eth1  [WAN]") {
 		t.Fatalf("binding frame wrong:\n%s", frame)
 	}
-	// Toggling the WAN off makes all LAN (side-router wiring).
 	a.togglePort("eth1")
 	if a.binding.wan != "" {
 		t.Fatalf("wan=%q want all LAN", a.binding.wan)

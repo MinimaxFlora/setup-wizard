@@ -10,9 +10,7 @@ import (
 	"github.com/MinimaxFlora/setup-wizard/internal/i18n"
 )
 
-// RestoreFeeds rebuilds the ZeroWrt apk feeds idempotently: upstream
-// lines survive, stale ZeroWrt lines are replaced, and a failed
-// `apk update` is reported instead of hidden.
+// RestoreFeeds is idempotent: upstream lines survive, stale ZeroWrt lines are replaced.
 func (s *Service) RestoreFeeds(ctx context.Context) (string, error) {
 	sys := s.Sys
 	arch := ""
@@ -37,7 +35,6 @@ func (s *Service) RestoreFeeds(ctx context.Context) (string, error) {
 	var kept []string
 	if b, err := os.ReadFile(distfeeds); err == nil {
 		for _, line := range strings.Split(strings.TrimSpace(string(b)), "\n") {
-			// Keep upstream lines, drop stale custom feeds for idempotency.
 			if line != "" && !strings.Contains(line, "tatalvpai.vip") && !strings.Contains(line, "/targets/") {
 				kept = append(kept, line)
 			}

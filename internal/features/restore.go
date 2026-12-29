@@ -11,9 +11,7 @@ import (
 	"github.com/MinimaxFlora/setup-wizard/internal/system"
 )
 
-// DefaultWANPort picks the factory WAN port: a port named wan/sfp-wan,
-// else eth1 (ZeroWrt x86 convention: eth0 LAN, eth1 WAN), else the
-// second port. "" means single-port, all LAN.
+// DefaultWANPort prefers wan/sfp-wan/eth1, else the second port; "" means single-port all-LAN.
 func DefaultWANPort(ports []string) string {
 	if len(ports) < 2 {
 		return ""
@@ -28,17 +26,7 @@ func DefaultWANPort(ports []string) string {
 	return ports[1]
 }
 
-// officialDefault is the in-program copy of OpenWrt's official default
-// network configuration structure, kept as data so the restore write set
-// is testable. Sources: netifd's generated network config (lan static
-// with ip6assign 60, wan dhcp, wan6 dhcpv6 on @wan), the dnsmasq/odhcpd
-// default dhcp config (lan dhcpv4/dhcpv6/ra server, pool start 100
-// limit 150, leasetime 12h, wan ignore), and fw4's shipped firewall
-// config (defaults input/forward DROP, output ACCEPT, synflood and
-// drop_invalid on; lan zone ACCEPT all; wan zone DROP in/forward,
-// masq + mtu_fix on; lan->wan forwarding). The one deviation is the
-// LAN address: ZeroWrt's factory default 10.0.0.1/24 instead of
-// upstream 192.168.1.1/24, matching a firmware reset on this device.
+// officialDefault mirrors OpenWrt's shipped defaults, except LAN is ZeroWrt's factory 10.0.0.1/24.
 var officialDefault = struct {
 	LANIP     string
 	Prefix    int
@@ -53,13 +41,7 @@ var officialDefault = struct {
 
 var defaultsSectionRe = regexp.MustCompile(`(?m)^firewall\.(@defaults\[\d+\]|[A-Za-z0-9_]+)=defaults$`)
 
-// RestoreDefaultNetwork returns the network/dhcp/firewall configuration
-// to the official OpenWrt default state (officialDefault above), with
-// the default port binding. There is deliberately no "restore last
-// configuration": the previous state may itself be broken, the official
-// default is the one known-good target. It touches nothing else: no
-// factory reset, plugins, mirror and appearance stay. Applies
-// immediately after full validation; no rollback timer.
+// RestoreDefaultNetwork targets only the official default, never the possibly-broken previous state.
 func (s *Service) RestoreDefaultNetwork(ctx context.Context) (string, error) {
 	sys := s.Sys
 	ports := sys.Ports()
@@ -126,10 +108,8 @@ func (s *Service) RestoreDefaultNetwork(ctx context.Context) (string, error) {
 	return s.T("restore.applied_wan", wan), nil
 }
 
-// writeOfficialDefault stages the complete official-default write set.
 func (s *Service) writeOfficialDefault(t *tx, bridge, lanZone, wanZone, defaults string, ports []string, wan string) {
 	d := officialDefault
-	// network: br-lan bridge with every non-WAN port, lan static.
 	t.del("network." + bridge + ".ports")
 	for _, port := range ports {
 		if port != wan {
@@ -145,7 +125,6 @@ func (s *Service) writeOfficialDefault(t *tx, bridge, lanZone, wanZone, defaults
 	t.del("network.lan.dns")
 	t.del("network.lan.defaultroute")
 	t.set("network.lan.ip6assign", d.IP6Assign)
-	// network: wan dhcp / wan6 dhcpv6, no PPPoE or bypass residue.
 	if wan == "" {
 		t.set("network.wan.proto", "none")
 		t.del("network.wan.device")
@@ -162,7 +141,6 @@ func (s *Service) writeOfficialDefault(t *tx, bridge, lanZone, wanZone, defaults
 	t.del("network.wan.dns")
 	t.del("network.wan.peerdns")
 	t.del("network.wan.ipv6")
-	// dhcp: lan serves v4/v6/RA with the official pool, wan ignored.
 	t.set("dhcp.lan.interface", "lan")
 	t.del("dhcp.lan.ignore")
 	t.set("dhcp.lan.dhcpv4", "server")
@@ -176,7 +154,6 @@ func (s *Service) writeOfficialDefault(t *tx, bridge, lanZone, wanZone, defaults
 	t.set("dhcp.lan.leasetime", d.LeaseTime)
 	t.set("dhcp.wan.interface", "wan")
 	t.set("dhcp.wan.ignore", "1")
-	// firewall: fw4 shipped defaults and zones.
 	t.set("firewall."+defaults+".input", "DROP")
 	t.set("firewall."+defaults+".output", "ACCEPT")
 	t.set("firewall."+defaults+".forward", "DROP")

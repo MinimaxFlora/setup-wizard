@@ -10,7 +10,6 @@ import (
 	"strings"
 )
 
-// Mode is the router role the network guide applies.
 type Mode string
 
 const (
@@ -19,8 +18,7 @@ const (
 	ModeBypass Mode = "bypass"
 )
 
-// LabelKey returns the i18n key for the mode's menu label; the domain
-// stays language-free and the presentation layer translates.
+// LabelKey returns an i18n key so the domain stays language-free.
 func (m Mode) LabelKey() string {
 	switch m {
 	case ModeDHCP:
@@ -34,7 +32,7 @@ func (m Mode) LabelKey() string {
 	}
 }
 
-// NetworkPlan is one complete, validated-before-apply network change.
+// NetworkPlan is validated in full before any uci write.
 type NetworkPlan struct {
 	Mode     Mode
 	WANPort  string // physical port for dhcp/pppoe; "" or "none" for bypass
@@ -48,13 +46,11 @@ type NetworkPlan struct {
 	KeepDHCP bool // bypass only: serve DHCP from this box instead of the main router
 }
 
-// ValidIPv4 reports whether s is a dotted-quad IPv4 address.
 func ValidIPv4(s string) bool {
 	ip := net.ParseIP(s)
 	return ip != nil && ip.To4() != nil && strings.Count(s, ".") == 3
 }
 
-// MaskToPrefix converts a dotted netmask to a prefix length.
 func MaskToPrefix(mask string) (int, error) {
 	ip := net.ParseIP(mask)
 	if ip == nil || ip.To4() == nil {
@@ -67,7 +63,6 @@ func MaskToPrefix(mask string) (int, error) {
 	return ones, nil
 }
 
-// PrefixToMask renders a prefix length as a dotted netmask.
 func PrefixToMask(prefix int) string {
 	if prefix < 0 || prefix > 32 {
 		return ""
@@ -99,8 +94,7 @@ func isNetworkOrBroadcast(ip string, prefix int) bool {
 	return addr.Equal(bcast)
 }
 
-// Validate checks the plan in isolation; port existence is checked by
-// ValidatePorts because it needs the live port list.
+// Validate checks the plan alone; ValidatePorts needs the live port list.
 func (p NetworkPlan) Validate() error {
 	switch p.Mode {
 	case ModeDHCP, ModePPPoE, ModeBypass:
@@ -123,8 +117,7 @@ func (p NetworkPlan) Validate() error {
 	}
 	switch p.Mode {
 	case ModeDHCP:
-		// The WAN address, gateway and DNS all come from the upstream DHCP
-		// server; a LAN gateway here would fight the default route.
+		// Upstream DHCP provides gateway/DNS; a LAN gateway would fight the default route.
 		if p.Gateway != "" {
 			return i18n.Errf("domain.dhcp_no_gateway")
 		}
@@ -165,7 +158,6 @@ func (p NetworkPlan) Validate() error {
 	return nil
 }
 
-// ValidatePorts checks the plan against the physical ports present.
 func (p NetworkPlan) ValidatePorts(ports []string) error {
 	if len(ports) == 0 {
 		return i18n.Errf("domain.no_ports")
@@ -188,7 +180,6 @@ func (p NetworkPlan) ValidatePorts(ports []string) error {
 	return nil
 }
 
-// LANPorts returns the ports that belong in the br-lan bridge.
 func (p NetworkPlan) LANPorts(ports []string) []string {
 	var lan []string
 	for _, port := range ports {
@@ -199,7 +190,6 @@ func (p NetworkPlan) LANPorts(ports []string) []string {
 	return lan
 }
 
-// ParseDNS splits a user-typed DNS list on spaces, commas and semicolons.
 func ParseDNS(s string) []string {
 	fields := strings.FieldsFunc(s, func(r rune) bool {
 		return r == ' ' || r == ',' || r == ';' || r == '\t'
@@ -213,15 +203,11 @@ func ParseDNS(s string) []string {
 	return out
 }
 
-// UpdateAvailable reports whether the latest release differs from the
-// running version. The project re-releases a single v1.0.0 tag, so a
-// numeric "newer than" check would wrongly refuse devices still on a
-// pre-reset build; any different tag is the update to take.
+// UpdateAvailable: the single v1.0.0 tag is re-released, so any different tag is an update.
 func UpdateAvailable(tag, current string) bool {
 	return strings.TrimPrefix(tag, "v") != strings.TrimPrefix(current, "v")
 }
 
-// CompareVersion compares dotted numeric versions: -1, 0 or 1.
 func CompareVersion(a, b string) int {
 	pa := strings.Split(strings.TrimPrefix(a, "v"), ".")
 	pb := strings.Split(strings.TrimPrefix(b, "v"), ".")
@@ -243,10 +229,7 @@ func CompareVersion(a, b string) int {
 	return 0
 }
 
-// DHCPPool returns the LAN DHCP pool offset/limit for a prefix, following
-// the iStoreOS quickstart range rule: start at .100 when the subnet is
-// roomy, otherwise shrink toward the network address, always inside the
-// subnet and clear of the broadcast address.
+// DHCPPool follows the iStoreOS quickstart range rule, shrinking on small subnets.
 func DHCPPool(prefix int) (start, limit int) {
 	hosts := 1 << (32 - prefix)
 	switch {

@@ -10,7 +10,6 @@ import (
 	"github.com/MinimaxFlora/setup-wizard/internal/i18n"
 )
 
-// ArchRaw returns the apk architecture, e.g. x86_64 or aarch64_cortex-a53.
 func (s *System) ArchRaw(ctx context.Context) string {
 	if out, err := s.Exec(ctx, "", s.APK, "--print-arch"); err == nil {
 		if a := strings.TrimSpace(out); a != "" {
@@ -28,22 +27,19 @@ func (s *System) ArchRaw(ctx context.Context) string {
 	return runtime.GOARCH
 }
 
-// ArchTag maps an apk architecture to the release asset tag. Only the two
-// architectures ZeroWrt ships are supported; anything else is an error,
-// never a guessed asset name.
+// ArchTag maps apk arch to the release tag; unsupported arches error instead of guessing an asset.
 func ArchTag(raw string) (string, error) {
 	switch {
 	case raw == "x86_64" || raw == "amd64":
 		return "x64", nil
 	case strings.HasPrefix(raw, "aarch64") || raw == "arm64":
-		// Rockchip targets report aarch64_*, so they land here unchanged.
+		// Rockchip targets report aarch64_* and map to arm64.
 		return "arm64", nil
 	default:
 		return "", i18n.Errf("arch.unsupported", raw)
 	}
 }
 
-// SelfUpdateAsset is the release asset name for this architecture.
 func SelfUpdateAsset(raw string) (string, error) {
 	tag, err := ArchTag(raw)
 	if err != nil {
@@ -68,7 +64,6 @@ func (s *System) releaseField(key string) string {
 	return ""
 }
 
-// FirmwareVersion reads DISTRIB_RELEASE from /etc/openwrt_release.
 func (s *System) FirmwareVersion() string {
 	if v := s.releaseField("DISTRIB_RELEASE"); v != "" {
 		return v

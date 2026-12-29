@@ -13,19 +13,15 @@ import (
 	"github.com/vishvananda/netlink"
 )
 
-// Physical port names across OpenWrt targets: DSA switch ports (lan1..lan4,
-// wan, sfp-lan), classic ethernet (eth0, eth1) and predictable names (enp3s0).
+// Physical port names across targets: DSA (lan1, wan, sfp-lan), eth*, predictable (enp3s0).
 var portPattern = regexp.MustCompile(`^(lan\d+|wan\d*|sfp-(lan|wan)\d*|eth\d+|en[a-z0-9]+)$`)
 
-// IsPortName reports whether a netdev name looks like a physical port.
-// VLAN sub-interfaces (eth0.1), bridges (br-lan) and virtual devices
-// (veth*, tun*, wg*, wlan*) never match.
+// IsPortName matches physical ports only; VLANs, bridges and virtual devices never match.
 func IsPortName(name string) bool {
 	return portPattern.MatchString(name)
 }
 
-// Ports lists physical ethernet ports via netlink, falling back to sysfs
-// when netlink is unavailable (containers, mocked tests).
+// Ports lists physical ports via netlink, falling back to sysfs when netlink is unavailable.
 func (s *System) Ports() []string {
 	seen := map[string]bool{}
 	var ports []string
@@ -33,7 +29,6 @@ func (s *System) Ports() []string {
 		if links, err := netlink.LinkList(); err == nil {
 			for _, l := range links {
 				name := l.Attrs().Name
-				// Only real devices: bridges and VLANs report other types.
 				if l.Type() == "device" && IsPortName(name) && !seen[name] {
 					seen[name] = true
 					ports = append(ports, name)
@@ -45,8 +40,7 @@ func (s *System) Ports() []string {
 		entries, _ := os.ReadDir(s.Path("/sys/class/net"))
 		for _, e := range entries {
 			if IsPortName(e.Name()) && !seen[e.Name()] {
-				// A sysfs entry without a device link is virtual; test
-				// roots fake plain directories, so only enforce on-device.
+				// No device link means virtual; test roots fake plain dirs, so enforce only on-device.
 				if s.Root == "" {
 					if _, err := os.Stat(filepath.Join(s.Path("/sys/class/net"), e.Name(), "device")); err != nil {
 						continue
@@ -83,7 +77,6 @@ func splitPort(s string) (string, int) {
 	return s[:i], n
 }
 
-// DefaultGateway returns the IPv4 default gateway, if any.
 func (s *System) DefaultGateway() string {
 	if s.Root != "" {
 		return ""
@@ -99,8 +92,6 @@ func (s *System) DefaultGateway() string {
 	return ""
 }
 
-// PortInfo is one physical port with its current role and link state,
-// for the standalone port-binding screen.
 type PortInfo struct {
 	Name string
 	Role string // "wan" | "lan" | "unassigned" (codes, translated by the UI)
@@ -108,8 +99,6 @@ type PortInfo struct {
 	Mbps int    // negotiated speed when the link is up, 0 when unknown
 }
 
-// PortInfos lists physical ports annotated with the role the current
-// network config gives them and their carrier state when readable.
 func (s *System) PortInfos(ctx context.Context) []PortInfo {
 	wan := s.UCIGet(ctx, "network.wan.device")
 	lan := map[string]bool{}
@@ -154,8 +143,7 @@ func (s *System) linkState(name string) string {
 	return "unknown"
 }
 
-// linkSpeed reads the negotiated rate from sysfs; down or virtual
-// links report -1 or an error and become 0 (unknown).
+// linkSpeed: down/virtual links report -1 or error in sysfs, mapped to 0 (unknown).
 func (s *System) linkSpeed(name string) int {
 	b, err := os.ReadFile(s.Path("/sys/class/net/" + name + "/speed"))
 	if err != nil {

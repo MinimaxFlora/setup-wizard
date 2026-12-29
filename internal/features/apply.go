@@ -8,13 +8,9 @@ import (
 	"github.com/MinimaxFlora/setup-wizard/internal/i18n"
 )
 
-// configFiles are the three UCI packages every network change touches.
 var configFiles = []string{"network", "dhcp", "firewall"}
 
-// commitAndRestart is the single apply path for network changes: staged
-// writes commit and services restart immediately, with no rollback
-// timer. Safety comes from validating everything before the first
-// write; a failed write reverts the staged delta so nothing half-applies.
+// commitAndRestart is the only apply path: no rollback timer, so staged writes revert on any failure.
 func (s *Service) commitAndRestart(ctx context.Context, t *tx, label string) error {
 	if t.err != nil {
 		s.Sys.UCIRevert(ctx, configFiles...)
@@ -28,11 +24,7 @@ func (s *Service) commitAndRestart(ctx context.Context, t *tx, label string) err
 }
 
 func (s *Service) restartServices(ctx context.Context) error {
-	// Reload, never restart, network and firewall: a full network
-	// restart tears down br-lan/lo and leaves LAN down while netifd
-	// rebuilds, killing the user's LuCI/ttyd session. Reload is what
-	// LuCI/ucitrack uses; netifd reconciles only changed interfaces.
-	// dnsmasq/odhcpd restart is safe: neither owns the LAN address.
+	// Reload, never restart, network/firewall: restart tears down br-lan and kills LuCI/ttyd sessions.
 	steps := []struct{ svc, action string }{
 		{"network", "reload"},
 		{"dnsmasq", "restart"},

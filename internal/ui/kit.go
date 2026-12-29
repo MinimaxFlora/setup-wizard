@@ -1,13 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Adapted from EasySB (github.com/MinimaxFlora/EasySB), same author.
-// Package ui renders the panel's widgets: cards, meters, sparklines and the
-// aligned key/value blocks they are built from. Every function takes a resolved
-// theme.Style and an exact width, and returns lines that are already clipped and
-// padded, so a screen only has to stack them.
-//
-// The widgets never change the palette they are given and never read the
-// terminal: a card that looks wrong on a light background is a palette bug, not
-// a widget bug.
+// Package ui renders width-exact widgets from a theme.Style without reading the terminal.
 package ui
 
 import (
@@ -23,8 +16,7 @@ import (
 // Kind is the semantic tone of a value: how much attention it deserves.
 type Kind int
 
-// The tones a value can be drawn in, from the plainest to the most insistent. Plain is
-// the zero value, so a value whose tone nobody chose is drawn without emphasis.
+// KindPlain is the zero value, so an unchosen tone draws without emphasis.
 const (
 	KindPlain Kind = iota
 	KindOK
@@ -57,9 +49,7 @@ type StripItem struct {
 	Kind  Kind
 }
 
-// Card renders one card of exactly width w: a header carrying the title and an
-// optional right-aligned badge, then the body lines. The frame, corner glyphs
-// and tinting all come from the skin.
+// Card renders one card of exactly width w, framed and tinted per the skin.
 func Card(s theme.Style, title, badge string, body []string, w int) []string {
 	if w < 12 {
 		w = 12
@@ -78,7 +68,6 @@ func Card(s theme.Style, title, badge string, body []string, w int) []string {
 	}
 }
 
-// frame is the four corner-and-edge glyphs of a card.
 type frame struct {
 	tl, tr, bl, br, h, v string
 }
@@ -92,8 +81,7 @@ func roundFrame(c theme.Corners) frame {
 
 var doubleFrame = frame{"╔", "╗", "╚", "╝", "═", "║"}
 
-// framed draws the title into the top border and wraps every body line. bar
-// draws that title on a filled accent bar instead of leaving it in the rule.
+// framed wraps body lines in a frame; bar fills the title instead of embedding it.
 func framed(s theme.Style, title, badge string, body []string, w, padX int, f frame, bar bool) []string {
 	inner := w - 2 - 2*padX
 	if inner < 4 {
@@ -111,11 +99,7 @@ func framed(s theme.Style, title, badge string, body []string, w, padX int, f fr
 	return out
 }
 
-// tintRow paints the card surface behind one finished row. The frame glyphs go
-// through the same call so a tinted card is a solid block rather than a striped
-// one. Every span inside the row ends with a reset, and a reset drops the
-// background with it, so the surface colour is re-armed after each one; without
-// that the tint would stop at the first styled value.
+// tintRow re-arms the surface after each ANSI reset, which would otherwise drop it.
 func tintRow(s theme.Style, row string) string {
 	if !s.Met.CardTint {
 		return row
@@ -129,9 +113,7 @@ func tintRow(s theme.Style, row string) string {
 	return bg + row + "\x1b[m"
 }
 
-// surfaceSeq is the SGR sequence that opens the card's surface background, taken
-// from the renderer itself so the terminal colour profile matches the one used
-// for every other colour in the panel.
+// surfaceSeq takes the SGR from the renderer so the colour profile matches.
 func surfaceSeq(s theme.Style) string {
 	probe := lipgloss.NewStyle().Background(s.Surface).Render("x")
 	if i := strings.Index(probe, "x"); i > 0 {
@@ -140,12 +122,7 @@ func surfaceSeq(s theme.Style) string {
 	return ""
 }
 
-// topBorder is the first row of a framed card: "╭─ Title ─────╮" through
-// "╔══ Title ═══╗". The right shoulder carries the badge when there is one.
-// topBorder builds the top rule, embedding the title and the optional badge. The
-// surface tint is painted per piece rather than around the finished row: a filled
-// title bar carries its own background, and wrapping it afterwards would let the
-// bar's reset swallow the tint of everything after it.
+// topBorder tints per piece so a filled title bar's reset cannot swallow the tint.
 func topBorder(s theme.Style, f frame, title, badge string, w int, bar bool) string {
 	right := ""
 	if badge != "" {
@@ -157,7 +134,7 @@ func topBorder(s theme.Style, f frame, title, badge string, w int, bar bool) str
 		head = " " + title + " "
 	}
 	headW := lipgloss.Width(head)
-	// Two corners, one leading rule and one rule column on each side of the text.
+	// Reserve corners, the leading rule, and one rule column beside each text span.
 	fill := w - 3 - headW - rightW
 	if fill < 0 {
 		head = theme.Truncate(head, maxInt(0, headW+fill))
@@ -187,7 +164,6 @@ func topBorder(s theme.Style, f frame, title, badge string, w int, bar bool) str
 	return line + onSurface(s, lipgloss.NewStyle().Foreground(s.Border), f.tr)
 }
 
-// onSurface paints the card tint behind one piece of a row.
 func onSurface(s theme.Style, style lipgloss.Style, text string) string {
 	if text == "" {
 		return ""
@@ -198,7 +174,6 @@ func onSurface(s theme.Style, style lipgloss.Style, text string) string {
 	return style.Render(text)
 }
 
-// frameless is the flat skin: a bold title, a hairline, then the body.
 func frameless(s theme.Style, title, badge string, body []string, w, padX int) []string {
 	pad := strings.Repeat(" ", padX)
 	head := s.Bold(s.Primary, title)
@@ -217,9 +192,7 @@ func frameless(s theme.Style, title, badge string, body []string, w, padX int) [
 	return out
 }
 
-// InnerWidth is the width a card body has once the frame and the body padding
-// are taken off. Screens use it so their key/value blocks line up with the card
-// edges instead of overflowing them.
+// InnerWidth is the card body width after frame and padding, for aligning content.
 func InnerWidth(s theme.Style, w int) int {
 	padX := s.Met.PadX
 	if padX < 0 {
@@ -299,8 +272,7 @@ func KV(s theme.Style, rows [][2]string, w int) []string {
 	return out
 }
 
-// TwoCol lays two key/value blocks side by side, which is how a card shows twice
-// as much on a wide terminal without becoming a wall of text.
+// TwoCol lays two key/value blocks side by side for wide terminals.
 func TwoCol(s theme.Style, left, right [][2]string, w int) []string {
 	gutter := 2
 	colW := (w - gutter) / 2
@@ -324,8 +296,7 @@ func TwoCol(s theme.Style, left, right [][2]string, w int) []string {
 	return out
 }
 
-// Strip renders one row of readings, dropping trailing items when the terminal
-// is too narrow for all of them.
+// Strip renders one row of readings, dropping trailing items that do not fit.
 func Strip(s theme.Style, items []StripItem, w int) string {
 	if w <= 0 || len(items) == 0 {
 		return ""
@@ -365,8 +336,7 @@ func Strip(s theme.Style, items []StripItem, w int) string {
 	return line
 }
 
-// Fit normalises a block to exactly h lines of at most w columns, padding the
-// bottom with blanks. Every screen ends with Fit so its frame never resizes.
+// Fit normalises a block to exactly h lines so screen frames never resize.
 func Fit(lines []string, w, h int) string {
 	if h <= 0 {
 		return ""

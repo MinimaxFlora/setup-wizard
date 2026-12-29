@@ -17,15 +17,9 @@ import (
 	"github.com/MinimaxFlora/setup-wizard/internal/theme"
 )
 
-// t translates a message key in the active interface language.
 func (a *App) t(key string, args ...any) string { return a.tr.T(key, args...) }
 
-// basicMenu holds system-level settings in the order users look for
-// them, mirroring LuCI's System menu: language first (so a user who
-// cannot read the current language can fix that before anything else),
-// then download acceleration and self-update, account and firmware,
-// feed repair and diagnostics, and factory reset last as the
-// destructive item. Nothing here duplicates a root-menu entry.
+// Language first so users who cannot read the current UI can fix it; factory reset stays last as the destructive item.
 func (a *App) basicMenu() *menu {
 	return &menu{title: a.t("menu.basic"), items: []item{
 		{icon: "Globe", label: a.t("basic.language") + " · " + a.languageName(), desc: a.t("basic.language.desc"), submenu: (*App).languageMenu},
@@ -47,7 +41,6 @@ func (a *App) basicMenu() *menu {
 	}}
 }
 
-// languageName is the active language's native name.
 func (a *App) languageName() string {
 	for _, l := range i18n.Languages {
 		if l.Code == a.tr.Code() {
@@ -57,9 +50,6 @@ func (a *App) languageName() string {
 	return a.tr.Code()
 }
 
-// languageMenu lists every LuCI language by its native name. Choosing one
-// switches the whole interface live and persists the choice; the first
-// entry clears the choice and follows LuCI's language again.
 func (a *App) languageMenu() *menu {
 	items := []item{
 		{icon: "Refresh", label: a.t("language.auto_luci"), action: func(a *App) tea.Cmd {
@@ -79,9 +69,7 @@ func (a *App) languageMenu() *menu {
 	return &menu{title: a.t("language.title"), items: items}
 }
 
-// switchLanguage applies a language choice ("" = follow LuCI), persists
-// it, and rebuilds the menu stack so every visible string re-renders in
-// the new language immediately.
+// "" means follow LuCI; the stack is rebuilt so all strings re-render at once.
 func (a *App) switchLanguage(code string) tea.Cmd {
 	effective := code
 	if effective == "" {
@@ -105,8 +93,6 @@ func (a *App) switchLanguage(code string) tea.Cmd {
 	}
 }
 
-// rebuildStack reconstructs the navigation stack after a language switch,
-// landing back on the language picker inside basic settings.
 func (a *App) rebuildStack() {
 	a.stack = []*menu{a.rootMenu(), a.basicMenu(), a.languageMenu()}
 	a.stack[0].index = 2 // basic settings
@@ -189,9 +175,7 @@ func (a *App) firmwareAction() tea.Cmd {
 	})
 }
 
-// networkMenu order follows how users actually set up a router: bind the
-// physical ports first, then run the mode guide on that binding, then
-// the toggles and checks, with restore-default last as the recovery road.
+// Binding before the guide, which runs on the bound WAN port; restore-default last as the recovery path.
 func (a *App) networkMenu() *menu {
 	return &menu{title: a.t("menu.network"), items: []item{
 		{icon: "Link", label: a.t("net.port_binding"), desc: a.t("net.port_binding.desc"), action: (*App).portBindingAction},
@@ -208,21 +192,17 @@ func (a *App) networkMenu() *menu {
 	}}
 }
 
-// applyAndReport runs a network change and reports the result. The
-// change is validated before the first write and applies immediately;
-// there is no post-apply confirmation or rollback timer.
+// Applies immediately after validation; deliberately no rollback timer or keep-confirmation.
 func (a *App) applyAndReport(title string, apply func(ctx context.Context) (string, error)) tea.Cmd {
 	return a.startTask(title, apply, func(a *App, out string, err error) tea.Cmd {
 		return tea.Batch(reportTask(title)(a, out, err), a.collectStatus())
 	})
 }
 
-// bindingState is the port-binding screen's working assignment: the one
-// WAN port ("" = all LAN) over the physical port list. It is edited by
-// toggling ports in place, iKuai-style, and only written on save.
+// Staged assignment only (wan "" = all LAN); nothing is written until save.
 type bindingState struct {
 	ports []portRow
-	wan   string            // staged WAN port, "" = all LAN
+	wan   string
 	orig  map[string]string // role per port in the live config
 }
 
@@ -232,11 +212,7 @@ type portRow struct {
 	mbps int
 }
 
-// portBindingAction opens the standalone LAN/WAN assignment screen: every
-// physical port is a row showing its role and link state, Enter toggles
-// that port between LAN and WAN, and the last row saves. It is kept
-// separate from the network guide on purpose: binding is about which
-// cable is which, the guide is about how the WAN side connects.
+// Kept separate from the guide: binding is which cable is which, the guide is how WAN connects.
 func (a *App) portBindingAction() tea.Cmd {
 	infos := a.sys.PortInfos(context.Background())
 	if len(infos) == 0 {
@@ -320,11 +296,7 @@ func (a *App) bindingChanged() bool {
 	return false
 }
 
-// togglePort flips one port between LAN and WAN in the working
-// assignment. There is at most one WAN: promoting a port demotes the
-// previous WAN to LAN, and demoting the WAN makes every port LAN
-// (side-router wiring). A single port can never become WAN, so at
-// least one LAN always remains.
+// At most one WAN, and a lone port stays LAN so a LAN always remains.
 func (a *App) togglePort(name string) {
 	b := a.binding
 	switch {
@@ -344,11 +316,7 @@ func (a *App) togglePort(name string) {
 
 func (a *App) confirmPortBinding() tea.Cmd {
 	b := a.binding
-	// Validation before anything is written: at least one LAN, at
-	// most one WAN (all-LAN is allowed for side-router wiring), and
-	// a single port can only be LAN. The toggle model makes most
-	// violations unreachable, but the check stays explicit so the
-	// rule is enforced at save time, not just by construction.
+	// Re-checked at save time even though toggling makes violations unreachable.
 	lan := len(b.ports)
 	if b.wan != "" {
 		lan--
@@ -429,10 +397,7 @@ func (a *App) ipv6Menu() *menu {
 	}}
 }
 
-// networkGuideAction walks mode -> parameters -> summary, following
-// iStoreOS quickstart's guide flow. Port binding is not part of it: the
-// guide runs on the already-bound WAN port and says so, because mixing
-// cable assignment into the dial-up form is what confused users.
+// Binding is excluded on purpose: mixing cable assignment into the dial-up form confused users.
 func (a *App) networkGuideAction() tea.Cmd {
 	a.guide = &guideState{plan: domain.NetworkPlan{
 		LANIP:  a.status.LANIP,
@@ -450,8 +415,7 @@ func (a *App) networkGuideAction() tea.Cmd {
 			}
 			wan := a.status.WANPort
 			if wan == "" {
-				// Status collection is async; probe directly so a
-				// fast user is not told no WAN is bound.
+				// Status is async; probe directly so a fast user is not told no WAN is bound.
 				wan = a.sys.UCIGet(context.Background(), "network.wan.device")
 			}
 			if wan == "" || wan == "none" {
@@ -534,7 +498,6 @@ func (a *App) guideConfirm() tea.Cmd {
 			}
 			plan := a.guide.plan
 			a.guide = nil
-			// Pop the guide menus back to network settings.
 			for len(a.stack) > 2 {
 				a.stack = a.stack[:len(a.stack)-1]
 			}
@@ -565,9 +528,7 @@ func (a *App) pluginAction(p features.Plugin) tea.Cmd {
 				return nil, nil
 			}
 			src := a.Mirror()
-			// The whole install (download, checksum, .run/apk
-			// output) streams into the task card's log viewport;
-			// the panel never suspends to the raw terminal.
+			// Install output streams in-frame; the panel never suspends to the raw terminal.
 			return a.startStreamTask(a.t("plugin.downloading", name),
 				func(ctx context.Context, log func(string)) (string, error) {
 					return a.svc.InstallPlugin(ctx, p, src, log)
@@ -616,9 +577,7 @@ func (a *App) selfUpdateAction() tea.Cmd {
 	}, reportTask(a.t("menu.self_update")))
 }
 
-// appearanceMenu holds skin and icon choices only. Dark/light lives
-// solely on the d key advertised in the footer hints; duplicating it
-// here as a menu row was removed at the maintainer's request.
+// Dark/light lives only on the footer d key; no duplicate menu row here.
 func (a *App) appearanceMenu() *menu {
 	items := []item{}
 	for _, s := range theme.Skins() {
@@ -647,10 +606,7 @@ func (a *App) appearanceMenu() *menu {
 	return &menu{title: a.t("menu.appearance"), items: items}
 }
 
-// bypassSuggestion pre-fills the side-router form from the detected
-// upstream, like quickstart's auto-fill: the current default gateway is
-// the main router, and the suggested LAN address is .2 in its subnet
-// when this box currently sits on the gateway address itself.
+// The gateway is the main router; if this box sits on it, suggest .2 to avoid the clash.
 func (a *App) bypassSuggestion() (gateway, lanIP string) {
 	gateway = a.sys.DefaultGateway()
 	lanIP = a.guide.plan.LANIP
@@ -665,10 +621,7 @@ func (a *App) bypassSuggestion() (gateway, lanIP string) {
 	return gateway, lanIP
 }
 
-// speedtestAction checks for the Netspeed Test plugin first: without
-// it the user gets an in-frame explanation (including the small-memory
-// caveat and where to get it), never a bare error. With it, the test
-// streams into the task log viewport like plugin installs.
+// A missing plugin gets an in-frame explanation, never a bare error.
 func (a *App) speedtestAction() tea.Cmd {
 	if !a.svc.SpeedtestInstalled(context.Background()) {
 		a.report = &reportModel{title: a.t("net.speedtest"), body: a.t("speed.not_installed")}

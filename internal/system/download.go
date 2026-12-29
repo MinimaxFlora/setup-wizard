@@ -17,18 +17,12 @@ import (
 
 var httpClient = &http.Client{Timeout: 10 * time.Minute}
 
-// Download fetches url to out, honouring context cancellation. The file
-// is written to a sibling temp name and renamed, so a failed download
-// never leaves a truncated file at the destination.
+// Download writes to a sibling temp file and renames, so failures never truncate the destination.
 func Download(ctx context.Context, url, out string) error {
 	return DownloadProgress(ctx, url, out, nil)
 }
 
-// DownloadProgress is Download with a progress callback receiving
-// human-readable byte counts, for the in-frame install log. Transient
-// failures (common on acceleration mirrors) are retried with HTTP
-// Range resume, so a dropped connection does not restart a large
-// plugin download from zero.
+// DownloadProgress retries transient mirror failures with HTTP Range resume instead of restarting from zero.
 func DownloadProgress(ctx context.Context, url, out string, progress func(done, total int64)) error {
 	tmp := out + ".part"
 	var lastErr error
@@ -51,16 +45,14 @@ func DownloadProgress(ctx context.Context, url, out string, progress func(done, 
 			return ctx.Err()
 		}
 		if done == 0 {
-			os.Remove(tmp) // nothing usable to resume from
+			os.Remove(tmp)
 		}
 	}
 	os.Remove(tmp)
 	return lastErr
 }
 
-// downloadOnce performs one attempt, resuming from the bytes already
-// in tmp when the server honours Range. It returns the total bytes
-// now in tmp.
+// downloadOnce resumes from bytes already in tmp when the server honours Range.
 func downloadOnce(ctx context.Context, url, tmp string, progress func(done, total int64)) (int64, error) {
 	var offset int64
 	if st, err := os.Stat(tmp); err == nil {
@@ -111,7 +103,6 @@ func downloadOnce(ctx context.Context, url, tmp string, progress func(done, tota
 	return offset + written, err
 }
 
-// SHA256File returns the hex digest of a file.
 func SHA256File(file string) (string, error) {
 	f, err := os.Open(file)
 	if err != nil {
@@ -145,7 +136,6 @@ func VerifySHA256(file, sumFile string) error {
 	return nil
 }
 
-// progressReader reports cumulative bytes at most every 256 KiB.
 type progressReader struct {
 	r     io.Reader
 	done  int64

@@ -15,19 +15,16 @@ import (
 	"github.com/MinimaxFlora/setup-wizard/internal/system"
 )
 
-// Plugin is one .run installer in the fixed `package` release.
 type Plugin struct {
 	ID   string
-	Name string // proper name, or an i18n key when NameKey is set
-	Desc string // i18n key for the description
-	// Asset is the .run file name; arch-specific plugins publish one
-	// asset per apk architecture as <base>-<arch>.run instead.
+	Name string
+	Desc string
+	// Asset is the .run name, or the base for arch-specific <base>-<arch>.run assets.
 	Asset        string
 	ArchSpecific bool
 }
 
-// DisplayName renders the plugin name; only the uninstaller has a
-// translatable name (its Name field is an i18n key), the rest are brands.
+// DisplayName translates only the uninstaller; other plugin names are brands.
 func (p Plugin) DisplayName(tr *i18n.Bundle) string {
 	if p.ID == "uninstall" && tr != nil {
 		return tr.T("plugin.uninstall.name")
@@ -38,9 +35,7 @@ func (p Plugin) DisplayName(tr *i18n.Bundle) string {
 	return p.Name
 }
 
-// AssetFor returns the release asset for an apk architecture. Unknown
-// aarch64 variants fall back to the generic build; anything else is an
-// explicit error rather than a wrong-architecture download.
+// AssetFor falls back to aarch64_generic for unknown aarch64 variants and errors otherwise.
 func (p Plugin) AssetFor(arch string) (string, error) {
 	if !p.ArchSpecific {
 		return p.Asset, nil
@@ -55,8 +50,7 @@ func (p Plugin) AssetFor(arch string) (string, error) {
 	}
 }
 
-// Plugins is the plugin market catalogue. Every entry installs through
-// a checksum-verified .run package; nothing closed-source is bundled.
+// Plugins installs only checksum-verified .run packages; nothing closed-source is bundled.
 var Plugins = []Plugin{
 	{ID: "adguardhome", Name: "AdGuardHome", Desc: "plugin.adguardhome.desc", Asset: "luci-app-adguardhome.run"},
 	{ID: "openclash", Name: "OpenClash", Desc: "plugin.openclash.desc", Asset: "luci-app-openclash.run"},
@@ -67,9 +61,7 @@ var Plugins = []Plugin{
 	{ID: "uninstall", Name: "plugin.uninstall.name", Desc: "plugin.uninstall.desc", Asset: "luci-app-uninstall.run"},
 }
 
-// PreparePlugin downloads a plugin .run and its .sha256 through the
-// chosen source and verifies the checksum. Nothing is executed here;
-// the caller runs the verified file (the TUI suspends for it).
+// PreparePlugin downloads and checksum-verifies a .run without executing it.
 func (s *Service) PreparePlugin(ctx context.Context, p Plugin, src mirror.Source) (path string, cleanup func(), err error) {
 	return s.preparePlugin(ctx, p, src, nil)
 }
@@ -117,10 +109,7 @@ func (s *Service) preparePlugin(ctx context.Context, p Plugin, src mirror.Source
 	return installer, cleanup, nil
 }
 
-// InstallPlugin prepares and runs a plugin installer, streaming every
-// step and the installer's stdout/stderr to log line by line. The TUI
-// renders those lines inside its frame; nothing ever leaves the panel
-// for the raw terminal. Context cancellation kills the installer.
+// InstallPlugin streams installer output to log inside the TUI frame; cancellation kills the installer.
 func (s *Service) InstallPlugin(ctx context.Context, p Plugin, src mirror.Source, log func(string)) (string, error) {
 	if log == nil {
 		log = func(string) {}
@@ -153,16 +142,14 @@ func (s *Service) InstallPlugin(ctx context.Context, p Plugin, src mirror.Source
 	if err := cmd.Wait(); err != nil {
 		return "", i18n.Wrap("plugin.installer_failed", err, p.DisplayName(s.Tr))
 	}
-	// Some installers exit 0 even when apk could not install (missing
-	// dependencies with unreachable feeds); never claim success then.
+	// Some installers exit 0 despite a failed apk install, so verify the package actually landed.
 	if _, err := s.Sys.Run(ctx, s.Sys.APK, "info", "-e", "luci-app-"+p.ID); err != nil {
 		return "", i18n.Wrap("plugin.installer_failed",
 			fmt.Errorf("package luci-app-%s is not installed after running the installer (check feeds/dependencies)", p.ID),
 			p.DisplayName(s.Tr))
 	}
 	if adguardNoise {
-		// default_postinst already ran and deleted the uci-defaults
-		// file before the package postinst chmods it; harmless.
+		// Harmless: default_postinst already deleted the file the postinst chmods.
 		log(s.T("plugin.adguard.chmod_note"))
 	}
 	if p.ID == "uninstall" {
@@ -171,7 +158,6 @@ func (s *Service) InstallPlugin(ctx context.Context, p Plugin, src mirror.Source
 	return s.T("task.install_done", p.DisplayName(s.Tr)), nil
 }
 
-// humanBytes formats a download progress count.
 func humanBytes(done, total int64) string {
 	const unit = 1024
 	format := func(n int64) string {
@@ -191,12 +177,7 @@ func humanBytes(done, total int64) string {
 	return format(done)
 }
 
-// moveUninstallMenu relocates Advanced uninstall from its own
-// top-level LuCI menu (admin/vum/...) into Services
-// (admin/services/uninstall). The package registers routes in a Lua
-// controller and hard-codes them in its JS, so both are rewritten,
-// then LuCI caches are cleared and rpcd reloaded (the official
-// luci.mk postinst recipe; reload keeps login sessions).
+// moveUninstallMenu rewrites the package's hard-coded Lua/JS routes into Services; rpcd reload keeps sessions.
 func (s *Service) moveUninstallMenu(ctx context.Context, log func(string)) {
 	files := []string{
 		"/usr/lib/lua/luci/controller/uninstall.lua",
@@ -213,7 +194,6 @@ func (s *Service) moveUninstallMenu(ctx context.Context, log func(string)) {
 		next := strings.ReplaceAll(text, "admin/vum/uninstall", "admin/services/uninstall")
 		next = strings.ReplaceAll(next, `'admin', 'vum', 'uninstall'`, `'admin', 'services', 'uninstall'`)
 		next = strings.ReplaceAll(next, `"admin", "vum", "uninstall"`, `"admin", "services", "uninstall"`)
-		// Drop the now-empty top-level VUM entry line in the controller.
 		lines := strings.Split(next, "\n")
 		kept := lines[:0]
 		for _, line := range lines {

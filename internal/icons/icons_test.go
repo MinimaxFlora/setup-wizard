@@ -9,8 +9,7 @@ import (
 	"charm.land/lipgloss/v2"
 )
 
-// palettes names every palette the panel can draw with, so a new one cannot be
-// added without also being checked here.
+// palettes lists every palette so a new one cannot skip these checks.
 func palettes() map[string]Set {
 	return map[string]Set{
 		"symbols": Symbols(),
@@ -18,9 +17,7 @@ func palettes() map[string]Set {
 	}
 }
 
-// TestEveryGlyphIsOneColumn is the invariant the whole layout rests on: icons are
-// drawn inside fixed-width rows, so a glyph that renders two cells wide would
-// shift everything after it.
+// TestEveryGlyphIsOneColumn guards the fixed-width layout against wide glyphs.
 func TestEveryGlyphIsOneColumn(t *testing.T) {
 	for name, set := range palettes() {
 		for field, glyph := range map[string]string{
@@ -44,9 +41,7 @@ func TestEveryGlyphIsOneColumn(t *testing.T) {
 	}
 }
 
-// TestPalettesHaveDistinctIDs keeps Detect readable: the id is what a diagnostics
-// screen prints, and two palettes answering to the same name would make that
-// output a lie.
+// TestPalettesHaveDistinctIDs keeps diagnostics IDs unambiguous.
 func TestPalettesHaveDistinctIDs(t *testing.T) {
 	seen := map[string]bool{}
 	for _, set := range palettes() {
@@ -82,7 +77,6 @@ func TestDetectSelectsPalette(t *testing.T) {
 		}
 	}
 
-	// An unset variable is the common case and must land on the default palette.
 	if err := os.Unsetenv("SETUP_WIZARD_ICONS"); err != nil {
 		t.Fatal(err)
 	}
@@ -91,8 +85,7 @@ func TestDetectSelectsPalette(t *testing.T) {
 	}
 }
 
-// TestASCIINeverUsesLetters guards the ttyd feedback: fallback icons
-// must be punctuation symbols, never bare letters like t/v/K.
+// TestASCIINeverUsesLetters guards the ttyd feedback against bare-letter icons.
 func TestASCIINeverUsesLetters(t *testing.T) {
 	set := ASCII()
 	glyphs := []string{set.Host, set.Service, set.Running, set.Stopped,

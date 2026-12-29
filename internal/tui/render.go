@@ -12,9 +12,7 @@ import (
 	"github.com/MinimaxFlora/setup-wizard/internal/ui"
 )
 
-// frame draws the current screen into the fixed layout: status strip,
-// board card, menu/form/task/report card, key hints. Rendering reads
-// only the App snapshot; it never probes the host.
+// Rendering reads only the snapshot; it never probes the host.
 func (a *App) frame() string {
 	w := a.frameWidth()
 	lines := []string{a.statusStrip(w)}
@@ -61,8 +59,7 @@ func orDash(s string) string {
 func (a *App) boardCard(w int) []string {
 	st := a.style()
 	inner := ui.InnerWidth(st, w)
-	// The strip already carries firmware/LAN/WAN/mirror/version; the
-	// board adds only what the strip cannot show.
+	// The board adds only what the status strip cannot already show.
 	left := [][2]string{
 		{a.t("board.arch"), orDash(a.status.Arch)},
 		{a.t("board.wan_port"), orDash(a.status.WANPort)},
@@ -84,8 +81,7 @@ func (a *App) menuCard(w int) []string {
 	st := a.style()
 	m := a.stack[len(a.stack)-1]
 	inner := ui.InnerWidth(st, w)
-	// Long menus (the 44-entry language picker) scroll in a window
-	// around the selection instead of overflowing the frame.
+	// Window-scroll long menus (the language picker) instead of overflowing the frame.
 	maxRows := a.height - 16
 	if maxRows < 4 {
 		maxRows = 4
@@ -129,7 +125,6 @@ func (a *App) hints() string {
 	}
 }
 
-// wrapLines splits text into display lines of at most w columns.
 func wrapLines(text string, w int) []string {
 	var out []string
 	for _, para := range strings.Split(strings.TrimRight(text, "\n"), "\n") {

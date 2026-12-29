@@ -1,6 +1,5 @@
 #!/bin/sh
-# Build .apk (apk-tools v3 mkpkg) and .ipk (opkg) packages from the
-# cross-compiled binaries in dist/. Usage: build-packages.sh VERSION
+# Build .apk/.ipk packages from dist/ binaries. Usage: build-packages.sh VERSION
 set -eu
 VERSION="${1:?usage: build-packages.sh VERSION}"
 RELEASE=1
@@ -47,7 +46,6 @@ for pair in amd64:x86_64 arm64:aarch64_generic; do
 			--output "$apk_file"
 	fi
 
-	# ipk: tar.gz of debian-binary + control.tar.gz + data.tar.gz.
 	ctl=$(mktemp -d)
 	cat >"$ctl/control" <<EOF
 Package: setup-wizard

@@ -31,8 +31,7 @@ define Package/setup-wizard/description
   plugin installation and self update, all through uci.
 endef
 
-# The repository itself is the package source; vendor/ keeps the build
-# offline and reproducible inside the OpenWrt build tree.
+# vendor/ keeps the OpenWrt build offline and reproducible.
 define Build/Prepare
 	mkdir -p $(PKG_BUILD_DIR)
 	$(CP) ./cmd ./internal ./go.mod ./go.sum ./vendor $(PKG_BUILD_DIR)/

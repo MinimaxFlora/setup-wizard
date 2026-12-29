@@ -104,9 +104,7 @@ func TestVerifySHA256(t *testing.T) {
 	}
 }
 
-// TestSaveSettingsCreatesConfigFile is the first-run regression: with no
-// /etc/config/zerowrt, saving the acceleration source must create the
-// file and then write through uci instead of "Entry not found".
+// TestSaveSettingsCreatesConfigFile: first-run save must create /etc/config/zerowrt, then write through uci.
 func TestSaveSettingsCreatesConfigFile(t *testing.T) {
 	root := t.TempDir()
 	sys := New()

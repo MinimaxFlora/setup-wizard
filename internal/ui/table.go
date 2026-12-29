@@ -10,8 +10,7 @@ import (
 	"github.com/MinimaxFlora/setup-wizard/internal/theme"
 )
 
-// Cell is one table cell: text plus the tone it deserves. The tone travels with the cell
-// so a status word can be coloured without the table knowing what the columns mean.
+// Cell carries its tone so the table need not know what columns mean.
 type Cell struct {
 	Text string
 	Kind Kind
@@ -23,12 +22,7 @@ func Text(s string) Cell { return Cell{Text: s} }
 // Toned builds a cell that carries a tone.
 func Toned(s string, k Kind) Cell { return Cell{Text: s, Kind: k} }
 
-// Table lays cells out in columns inside a width of w.
-//
-// Every width comes from the widest cell in its column, except the last, which takes the
-// room that is left. No row is ever wrapped: a table row is one line by contract, so what
-// does not fit is truncated. That is what lets a tool report as many rows as it likes
-// without the panel planning a layout for it.
+// Table lays out one line per row within w, truncating instead of wrapping.
 func Table(s theme.Style, headers []string, rows [][]Cell, w int) []string {
 	if w < 8 {
 		return nil
@@ -64,7 +58,6 @@ func Table(s theme.Style, headers []string, rows [][]Cell, w int) []string {
 	return out
 }
 
-// tableWidths is the natural width of each column: the widest cell, header included.
 func tableWidths(headers []string, rows [][]Cell, cols int) []int {
 	width := make([]int, cols)
 	for i, h := range headers {
@@ -83,8 +76,7 @@ func tableWidths(headers []string, rows [][]Cell, cols int) []int {
 	return width
 }
 
-// fitColumns gives the last column the slack and shrinks the widest of the others when
-// the table still would not fit, so a long value cannot push the frame apart.
+// fitColumns shrinks the widest columns so a long value cannot push the frame apart.
 func fitColumns(width []int, w, gap, cols int) {
 	fixed := gap * (cols - 1)
 	for i := 0; i < cols-1; i++ {
@@ -105,9 +97,7 @@ func fitColumns(width []int, w, gap, cols int) {
 	}
 }
 
-// renderRow renders one row, colouring each cell with the tone it carries. Padding is
-// computed from the plain text, because the coloured string is longer than the cell it
-// occupies.
+// renderRow pads from plain text, since coloured strings are longer than their cells.
 func renderRow(s theme.Style, row []Cell, width []int, gap int) string {
 	var b strings.Builder
 	for i, w := range width {

@@ -17,9 +17,7 @@ func signature(s string) string {
 	return fmt.Sprint(parts)
 }
 
-// Every language file must carry the identical key set and placeholder
-// signature as English, with no empty values: a partial translation
-// must never reach a release.
+// Partial translations must never ship: key sets and placeholders must match English.
 func TestLocaleParity(t *testing.T) {
 	en := load("en")
 	if len(en) == 0 {

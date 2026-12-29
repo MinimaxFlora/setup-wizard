@@ -12,9 +12,7 @@ import (
 	"github.com/MinimaxFlora/setup-wizard/internal/system"
 )
 
-// SelfUpdate replaces the wizard binary with the newest release. The
-// SHA-256 check is mandatory on every route, mirror included, and the
-// previous binary stays as zerowrt.bak.
+// SelfUpdate requires a matching SHA-256 on every route and keeps the old binary as zerowrt.bak.
 func (s *Service) SelfUpdate(ctx context.Context, src mirror.Source) (string, error) {
 	asset, err := system.SelfUpdateAsset(s.Sys.ArchRaw(ctx))
 	if err != nil {

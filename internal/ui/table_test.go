@@ -15,9 +15,6 @@ func testStyle() theme.Style {
 	return theme.DefaultSkin().Style(true)
 }
 
-// A table is one line per row by contract, and every line has to fit the width it was
-// given: that is what lets a tool report any number of rows inside a card without the
-// screen planning a layout for it.
 func TestTableFitsItsWidth(t *testing.T) {
 	s := testStyle()
 	rows := [][]Cell{
@@ -45,8 +42,6 @@ func TestTableFitsItsWidth(t *testing.T) {
 	}
 }
 
-// A toned cell is coloured with escape sequences, which must not change the layout: the
-// same table with and without tones occupies the same columns.
 func TestTableTonesDoNotShiftColumns(t *testing.T) {
 	s := testStyle()
 	plain := Table(s, []string{"a", "b"}, [][]Cell{{Text("ChatGPT"), Text("US")}}, 40)

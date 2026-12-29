@@ -9,12 +9,9 @@ import (
 	"strings"
 )
 
-// secretPattern redacts credential values from anything that might be
-// shown to the user or written to a log, e.g. a failed uci set carrying
-// the PPPoE password in its argument list.
+// secretPattern redacts credentials (e.g. PPPoE password in uci args) from user-visible text and logs.
 var secretPattern = regexp.MustCompile(`(?i)(password|passwd|secret|token)=[^\s'"]+`)
 
-// Redact strips credential values from text.
 func Redact(s string) string {
 	return secretPattern.ReplaceAllString(s, "$1=***")
 }
@@ -33,13 +30,11 @@ func realExec(ctx context.Context, stdin, name string, args ...string) (string, 
 	return string(out), nil
 }
 
-// Run executes a command and returns its combined output.
 func (s *System) Run(ctx context.Context, name string, args ...string) (string, error) {
 	return s.Exec(ctx, "", name, args...)
 }
 
-// RunStdin executes a command with stdin attached, for secrets that must
-// never appear in the argument list.
+// RunStdin passes secrets via stdin so they never appear in the argument list.
 func (s *System) RunStdin(ctx context.Context, stdin, name string, args ...string) error {
 	_, err := s.Exec(ctx, stdin, name, args...)
 	return err

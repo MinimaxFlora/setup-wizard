@@ -11,7 +11,6 @@ import (
 	"github.com/MinimaxFlora/setup-wizard/internal/ui"
 )
 
-// field is one form input: text, password, confirm or select.
 type field struct {
 	label    string
 	value    string
@@ -22,8 +21,7 @@ type field struct {
 	optIndex int
 }
 
-// formModel is a hosted screen, not a separate program: submit returns
-// an error to keep the form open with the message inline.
+// Hosted screen, not a separate program; a submit error keeps it open inline.
 type formModel struct {
 	title  string
 	fields []field
@@ -102,8 +100,7 @@ func (a *App) handleFormKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 			f.err = err.Error()
 			return a, nil
 		}
-		// A submit may chain into the next form (guide params ->
-		// summary confirm); only close when it did not replace us.
+		// A submit may chain into the next form; only close if it did not replace us.
 		if a.form == f {
 			a.form = nil
 		}

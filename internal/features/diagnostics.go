@@ -13,12 +13,9 @@ import (
 	"github.com/MinimaxFlora/setup-wizard/internal/system"
 )
 
-// DiagnosticsPath is where the report is written for the user to share.
 const DiagnosticsPath = "/tmp/zerowrt-diagnostics.txt"
 
-// Diagnostics builds a redacted report for problem feedback and writes
-// it to DiagnosticsPath. It only reads non-secret fields by name, so
-// PPPoE passwords and tokens can never leak into it.
+// Diagnostics reads only named non-secret fields, so passwords/tokens can never leak into the report.
 func (s *Service) Diagnostics(ctx context.Context) (string, error) {
 	st := s.Sys.CollectStatus(ctx)
 	var b strings.Builder

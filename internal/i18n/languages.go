@@ -1,15 +1,7 @@
 // SPDX-License-Identifier: MIT
 package i18n
 
-// Languages is the wizard's language list, aligned with LuCI: the 42
-// languages LuCI ships luci-i18n-base packages for on OpenWrt 25.12
-// plus built-in English. Codes are the LuCI package-suffix form
-// (zh-cn); Normalize also accepts the UCI underscore form (zh_cn).
-// ml and ur exist as LuCI po directories but have no language
-// package, so they are deliberately not offered. Order puts the
-// maintainer's core languages first, then the rest by code; the
-// picker shows native names so users can find their language even
-// when they cannot read the current one.
+// Languages mirrors LuCI's 42 luci-i18n-base languages plus English; ml/ur have no language package and are omitted.
 var Languages = []Language{
 	{Code: "en", Name: "English", Native: "English"},
 	{Code: "zh-cn", Name: "Simplified Chinese", Native: "简体中文"},

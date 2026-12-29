@@ -7,12 +7,11 @@ import (
 	"strings"
 )
 
-// Status is one snapshot of the host for the TUI status strip. It is
-// collected asynchronously and rendered from memory, never probed in View.
+// Status is probed asynchronously and rendered from memory, never probed in View.
 type Status struct {
 	Firmware string
 	LANIP    string
-	LANNet   string // CIDR form, e.g. 10.0.0.1/24
+	LANNet   string
 	WANProto string
 	WANPort  string
 	Arch     string
@@ -22,8 +21,7 @@ type Status struct {
 	Ports    []string
 }
 
-// LANPrefix returns the configured LAN prefix, defaulting to 24 only when
-// the config carries no prefix at all.
+// LANPrefix defaults to 24 only when the config carries no prefix at all.
 func (s *System) LANPrefix(ctx context.Context) int {
 	v := s.UCIGet(ctx, "network.lan.ipaddr")
 	if fields := strings.Fields(v); len(fields) > 0 {
@@ -62,7 +60,6 @@ func (s *System) WANProto(ctx context.Context) string {
 	return s.UCIGet(ctx, "network.wan.proto")
 }
 
-// CollectStatus probes the host once.
 func (s *System) CollectStatus(ctx context.Context) Status {
 	arch := s.ArchRaw(ctx)
 	tag, err := ArchTag(arch)

@@ -18,8 +18,7 @@ func main() {
 	sys := system.New()
 	svc := features.New(sys)
 	ctx := context.Background()
-	// CLI help follows the same language priority as the TUI:
-	// saved choice, then LuCI's language, then the POSIX locale.
+	// CLI help uses the TUI language priority: saved choice, LuCI, then locale.
 	saved := sys.LoadSettings(ctx)
 	tr := i18n.New(i18n.Detect(saved.Language,
 		sys.UCIGet(ctx, "luci.main.lang"),
@@ -39,9 +38,7 @@ func main() {
 				return nil
 			}
 			if !isTTY() {
-				// Scripts and serial consoles without a TTY get the
-				// status snapshot and the subcommand list instead of a
-				// broken full-screen frame.
+				// No TTY (scripts, serial console): print status instead of a broken frame.
 				st := sys.CollectStatus(ctx)
 				fmt.Printf("firmware: %s\nlan: %s\nwan: %s\narch: %s (%s)\nwizard: %s\n",
 					st.Firmware, st.LANNet, st.WANProto, st.Arch, st.ArchTag, st.Version)
@@ -100,7 +97,6 @@ func isTTY() bool {
 	return true
 }
 
-// firstEnv returns the first non-empty environment variable.
 func firstEnv(names ...string) string {
 	for _, n := range names {
 		if v := os.Getenv(n); v != "" {

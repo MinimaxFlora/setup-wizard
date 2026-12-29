@@ -10,8 +10,7 @@ import (
 	"github.com/MinimaxFlora/setup-wizard/internal/system"
 )
 
-// tx collects staged uci writes; the first error sticks and later writes
-// are skipped, so ApplyNetwork can revert cleanly.
+// tx sticks the first write error and skips later writes so callers can revert cleanly.
 type tx struct {
 	svc *Service
 	ctx context.Context
@@ -36,10 +35,7 @@ func (t *tx) addList(key, value string) {
 	}
 }
 
-// ApplyNetwork validates everything before the first write, stages all
-// uci writes, commits and restarts services immediately. There is no
-// rollback timer: correctness comes from validation up front, and a
-// failed write reverts the staged delta so nothing half-applies.
+// ApplyNetwork validates before the first write and applies immediately; there is no rollback timer.
 func (s *Service) ApplyNetwork(ctx context.Context, p domain.NetworkPlan) (string, error) {
 	sys := s.Sys
 	if err := p.Validate(); err != nil {
@@ -72,7 +68,6 @@ func (s *Service) ApplyNetwork(ctx context.Context, p domain.NetworkPlan) (strin
 
 	t := &tx{svc: s, ctx: ctx}
 
-	// Port binding: LAN ports live in the br-lan bridge device list.
 	t.del("network." + bridge + ".ports")
 	for _, port := range p.LANPorts(ports) {
 		t.addList("network."+bridge+".ports", port)
@@ -105,8 +100,7 @@ func (s *Service) ApplyNetwork(ctx context.Context, p domain.NetworkPlan) (strin
 	return s.T("guide.applied", p.LANIP, p.Prefix), nil
 }
 
-// applyMainRouter writes the shared DHCP/PPPoE state, clearing every
-// bypass leftover so mode switches never strand stale settings.
+// applyMainRouter clears every bypass leftover so mode switches never strand stale settings.
 func (s *Service) applyMainRouter(t *tx, p domain.NetworkPlan, lanZone, wanZone string) {
 	t.set("network.wan.device", p.WANPort)
 	t.del("network.lan.gateway")
@@ -116,13 +110,11 @@ func (s *Service) applyMainRouter(t *tx, p domain.NetworkPlan, lanZone, wanZone 
 	t.del("dhcp.lan.dhcp_option")
 	t.del("network.wan.dns")
 	t.del("network.wan.peerdns")
-	// Restore LAN DHCP service that bypass mode switched off.
 	t.del("dhcp.lan.ignore")
 	t.set("dhcp.lan.dhcpv4", "server")
 	t.set("dhcp.lan.dhcpv6", "server")
 	t.set("dhcp.lan.ra", "server")
 	t.del("dhcp.lan.ndp")
-	// Keep the DHCP pool inside the (possibly new) LAN subnet.
 	start, limit := domain.DHCPPool(p.Prefix)
 	t.set("dhcp.lan.start", fmt.Sprint(start))
 	t.set("dhcp.lan.limit", fmt.Sprint(limit))
@@ -148,9 +140,6 @@ func (s *Service) applyMainRouter(t *tx, p domain.NetworkPlan, lanZone, wanZone 
 	t.set("network.wan6.device", "@wan")
 }
 
-// applyBypass writes single-arm side-router state: static LAN with the
-// main router as gateway/DNS, no WAN, and every local DHCP/RA service
-// off so the main router stays the only address authority.
 func (s *Service) applyBypass(t *tx, p domain.NetworkPlan, lanZone string) {
 	t.set("network.lan.gateway", p.Gateway)
 	dns := p.DNS
@@ -171,9 +160,7 @@ func (s *Service) applyBypass(t *tx, p domain.NetworkPlan, lanZone string) {
 	t.del("network.wan6.device")
 
 	if p.KeepDHCP {
-		// This box serves DHCP; hand clients itself as gateway/DNS so
-		// their traffic actually passes through the side router. The
-		// main router's DHCP must be off, or the two will race.
+		// Hand clients this box as gateway/DNS so traffic passes through it; the main router's DHCP must be off.
 		t.del("dhcp.lan.ignore")
 		t.set("dhcp.lan.dhcpv4", "server")
 		t.del("dhcp.lan.dhcp_option")
@@ -191,8 +178,7 @@ func (s *Service) applyBypass(t *tx, p domain.NetworkPlan, lanZone string) {
 	t.set("dhcp.lan.ra", "disabled")
 	t.set("dhcp.lan.ndp", "disabled")
 
-	// Masquerading is defined on the outgoing zone; one-arm bypass
-	// traffic leaves through the LAN, so the flag belongs there.
+	// Masq sits on the outgoing zone; one-arm bypass traffic leaves via LAN.
 	masq := "0"
 	if p.Masq {
 		masq = "1"
@@ -200,8 +186,7 @@ func (s *Service) applyBypass(t *tx, p domain.NetworkPlan, lanZone string) {
 	t.set("firewall."+lanZone+".masq", masq)
 }
 
-// ToggleIPv6 switches WAN IPv6 and LAN DHCPv6/RA together. Enabling in
-// bypass mode is refused: a side router must not advertise itself.
+// ToggleIPv6 refuses enabling in bypass mode: a side router must not advertise itself.
 func (s *Service) ToggleIPv6(ctx context.Context, enable bool) (string, error) {
 	sys := s.Sys
 	if enable && sys.WANProto(ctx) == "none" {
@@ -228,10 +213,7 @@ func (s *Service) ToggleIPv6(ctx context.Context, enable bool) (string, error) {
 		sys.UCIRevert(ctx, "network", "dhcp")
 		return "", err
 	}
-	// Never restart the whole network service here: that tears down
-	// br-lan and kills the user's LuCI/ttyd session for a WAN6-only
-	// change. Reload makes netifd reconcile only changed interfaces;
-	// odhcpd restart applies the LAN DHCPv6/RA change.
+	// Reload, never restart, network: restart tears down br-lan and kills LuCI/ttyd sessions.
 	if _, err := sys.Run(ctx, sys.Path("/etc/init.d/network"), "reload"); err != nil {
 		return "", err
 	}
@@ -244,11 +226,7 @@ func (s *Service) ToggleIPv6(ctx context.Context, enable bool) (string, error) {
 	return s.T("ipv6.disabled"), nil
 }
 
-// ApplyPortBinding rebinds which physical port is WAN (the rest join the
-// br-lan bridge), or makes every port LAN when wanPort is "none". It is
-// the standalone port screen's transaction: validate first, stage, commit
-// and restart immediately. No rollback timer; the confirmation screen
-// states the new binding before anything is written.
+// ApplyPortBinding applies immediately with no rollback timer; wanPort "none" makes every port LAN.
 func (s *Service) ApplyPortBinding(ctx context.Context, wanPort string) (string, error) {
 	sys := s.Sys
 	ports := sys.Ports()
@@ -296,8 +274,7 @@ func (s *Service) ApplyPortBinding(ctx context.Context, wanPort string) (string,
 		t.del("network.wan6.device")
 	} else {
 		t.set("network.wan.device", wanPort)
-		// Restoring a WAN port after bypass/all-LAN brings DHCP back;
-		// an existing pppoe/dhcp choice is left untouched.
+		// A restored WAN port defaults to DHCP; an existing dhcp/pppoe choice is untouched.
 		if proto := sys.WANProto(ctx); proto == "" || proto == "none" {
 			t.set("network.wan.proto", "dhcp")
 			t.set("network.wan6.proto", "dhcpv6")

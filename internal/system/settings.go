@@ -10,22 +10,17 @@ import (
 	"github.com/MinimaxFlora/setup-wizard/internal/i18n"
 )
 
-// Settings is the wizard's own persisted state in /etc/config/zerowrt:
-// the acceleration source and the appearance choices. Values are stored
-// by ID and validated against allowlists at the call site, so a tampered
-// config cannot redirect downloads or break rendering.
+// Settings is persisted in /etc/config/zerowrt by ID and allowlist-validated, so tampering cannot redirect downloads or break rendering.
 type Settings struct {
 	Mirror string
 	Skin   string
 	Theme  string // dark | light | "" (follow terminal)
 	Icons  string // symbols | ascii | ""
-	// Language is the user's explicit TUI language choice (LuCI code);
-	// empty means follow LuCI's language.
+	// Language is the explicit choice (LuCI code); empty follows LuCI.
 	Language string
 }
 
-// LoadSettings reads persisted settings; a missing config file or section
-// is the normal first-run state and yields zero values, never an error.
+// LoadSettings: missing config is normal first-run state, yielding zero values, never an error.
 func (s *System) LoadSettings(ctx context.Context) Settings {
 	return Settings{
 		Mirror:   s.UCIGet(ctx, "zerowrt.settings.mirror"),
@@ -36,11 +31,7 @@ func (s *System) LoadSettings(ctx context.Context) Settings {
 	}
 }
 
-// ensureSettingsConfig creates the empty config file uci needs before it
-// can create a section: on a fresh install /etc/config/zerowrt does not
-// exist and `uci set zerowrt.settings=settings` fails with "Entry not
-// found". Only the empty file is created here; every value still goes
-// through uci.
+// ensureSettingsConfig creates the empty file uci needs; without it, first-run section creation fails with "Entry not found".
 func (s *System) ensureSettingsConfig() error {
 	path := s.Path("/etc/config/zerowrt")
 	if _, err := os.Stat(path); err == nil {
@@ -56,8 +47,7 @@ func (s *System) ensureSettingsConfig() error {
 	return f.Close()
 }
 
-// SaveSettings persists the given keys (mirror/skin/theme/icons/language) in one
-// uci transaction, creating the config file first when needed.
+// SaveSettings writes keys in one uci transaction, creating the config file first when needed.
 func (s *System) SaveSettings(ctx context.Context, kv map[string]string) error {
 	if len(kv) == 0 {
 		return nil

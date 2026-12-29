@@ -14,9 +14,7 @@ import (
 	"github.com/MinimaxFlora/setup-wizard/internal/ui"
 )
 
-// taskModel runs one long operation as a Bubble Tea command. It is
-// cancellable through its context and is never re-run automatically:
-// a failed side effect stays failed until the user asks again.
+// Never re-run automatically: a failed side effect stays failed until the user asks again.
 type taskModel struct {
 	title  string
 	spin   spinner.Model
@@ -24,8 +22,8 @@ type taskModel struct {
 	done   bool
 	start  time.Time
 	after  func(a *App, out string, err error) tea.Cmd
-	lines  []string // streamed log lines, rendered inside the frame
-	scroll int      // lines scrolled up from the bottom; 0 follows
+	lines  []string
+	scroll int // lines scrolled up from the bottom; 0 follows
 	logCh  chan string
 }
 
@@ -36,7 +34,6 @@ type taskDoneMsg struct {
 
 type taskLogMsg string
 
-// reportModel shows a finished task's output.
 type reportModel struct {
 	title  string
 	body   string
@@ -55,10 +52,7 @@ func (a *App) startTask(title string, run func(ctx context.Context) (string, err
 	})
 }
 
-// startStreamTask runs a long operation whose log lines stream into
-// the task card's viewport as they arrive (plugin installs). The
-// operation never leaves the TUI frame; Esc cancels its context,
-// which kills any child process it started.
+// Log lines stream in-frame; Esc cancels the context, killing any child process.
 func (a *App) startStreamTask(title string,
 	run func(ctx context.Context, log func(string)) (string, error),
 	after func(a *App, out string, err error) tea.Cmd) tea.Cmd {
@@ -82,7 +76,6 @@ func listenLog(ch chan string) tea.Cmd {
 	return func() tea.Msg { return taskLogMsg(<-ch) }
 }
 
-// reportTask is the default after-handler: show output or error.
 func reportTask(title string) func(a *App, out string, err error) tea.Cmd {
 	return func(a *App, out string, err error) tea.Cmd {
 		if err != nil {

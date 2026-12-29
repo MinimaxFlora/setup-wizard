@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: MIT
-// Package mirror builds GitHub download URLs through an allowlisted
-// acceleration source, for networks where github.com is unreachable.
+// Package mirror routes GitHub downloads through an allowlisted acceleration source.
 package mirror
 
 import (
@@ -17,19 +16,14 @@ import (
 	"github.com/MinimaxFlora/setup-wizard/internal/i18n"
 )
 
-// Source is one selectable download route. Prefix is prepended to the
-// original https://github.com/... URL; empty means direct.
+// Source is one download route; Prefix is prepended to the github.com URL, empty means direct.
 type Source struct {
 	ID     string
 	Name   string
 	Prefix string
 }
 
-// Sources is the allowlist, taken from OpenClash's bundled CDN list
-// (usr/share/openclash/res/cdn.list) and verified against a real
-// release asset; entries that failed the probe are excluded. Persisted
-// config stores only the ID, so a tampered config can never redirect
-// downloads to an arbitrary host.
+// Sources is the allowlist (OpenClash CDN list, probe-verified); config stores only the ID, so tampering cannot redirect downloads.
 var Sources = []Source{
 	{ID: "direct", Name: "mirror.direct", Prefix: ""},
 	{ID: "gh-proxy", Name: "gh-proxy.com", Prefix: "https://gh-proxy.com/"},
@@ -43,8 +37,7 @@ var Sources = []Source{
 	{ID: "777-z321", Name: "777.z321.cc.cd", Prefix: "https://777.z321.cc.cd/"},
 }
 
-// DisplayName renders the source name; only the direct route has a
-// translatable name (its Name field is an i18n key), mirrors show hostnames.
+// DisplayName translates only the direct route; mirrors show their hostname.
 func (s Source) DisplayName(tr *i18n.Bundle) string {
 	if s.ID == "direct" && tr != nil {
 		return tr.T("mirror.direct")
@@ -65,7 +58,6 @@ func ByID(id string) Source {
 	return Sources[0]
 }
 
-// Valid reports whether id is on the allowlist.
 func Valid(id string) bool {
 	for _, s := range Sources {
 		if s.ID == id {
@@ -75,8 +67,7 @@ func Valid(id string) bool {
 	return false
 }
 
-// Wrap routes a github.com URL through the source. Non-GitHub URLs and
-// the direct source pass through unchanged.
+// Wrap routes a github.com URL through the source; other URLs pass through unchanged.
 func (s Source) Wrap(raw string) string {
 	if s.Prefix == "" {
 		return raw
@@ -88,18 +79,13 @@ func (s Source) Wrap(raw string) string {
 	return s.Prefix + raw
 }
 
-// ReleaseAsset builds the download URL for one release asset.
 func (s Source) ReleaseAsset(repo, tag, asset string) string {
 	return s.Wrap(fmt.Sprintf("https://github.com/%s/releases/download/%s/%s", repo, tag, asset))
 }
 
 var httpClient = &http.Client{Timeout: 30 * time.Second}
 
-// LatestTag resolves the newest release tag. The API is tried first on a
-// direct route; mirrors cannot proxy api.github.com and most mangle the
-// /releases/latest redirect, so the version is primarily parsed from the
-// fixed sha256sums asset of the latest release (probe-verified through
-// the allowlisted sources), with the redirect as a last resort.
+// LatestTag prefers the API direct, else parses sha256sums: mirrors cannot proxy api.github.com and mangle the latest redirect.
 func (s Source) LatestTag(ctx context.Context, repo string, tr *i18n.Bundle) (string, error) {
 	var errs []string
 	if s.Prefix == "" {
@@ -191,8 +177,6 @@ func (s Source) latestViaRedirect(ctx context.Context, repo string) (string, err
 
 var sumsVersion = regexp.MustCompile(`setup-wizard_([0-9]+\.[0-9]+\.[0-9]+)-`)
 
-// latestViaSums downloads releases/latest/download/sha256sums through the
-// source and extracts the version from the package file names inside.
 func (s Source) latestViaSums(ctx context.Context, repo string) (string, error) {
 	target := s.Wrap(fmt.Sprintf("https://github.com/%s/releases/latest/download/sha256sums", repo))
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, target, nil)

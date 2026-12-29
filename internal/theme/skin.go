@@ -8,12 +8,10 @@ import (
 	"charm.land/lipgloss/v2"
 )
 
-// Corners selects the card corner glyphs: rounded for a soft frame, square for a
-// technical one.
+// Corners selects the card corner glyphs.
 type Corners int
 
-// The two corner treatments. Rounded is the zero value, so a skin that says nothing
-// about corners gets the softer frame.
+// CornersRounded is the zero value, so an unset skin gets the softer frame.
 const (
 	CornersRounded Corners = iota
 	CornersSquare
@@ -31,9 +29,7 @@ const (
 	HeaderPlain
 )
 
-// Metrics are the geometry knobs of a skin. They are deliberately few: a skin
-// may change framing, tinting, spacing and grouping, but not the order of the
-// information on a screen.
+// Metrics limits skins to framing, tinting, and spacing so screen order stays fixed.
 type Metrics struct {
 	Corners    Corners
 	CardTint   bool
@@ -43,15 +39,11 @@ type Metrics struct {
 	PadX int
 	// Compact drops the blank line between cards.
 	Compact bool
-	// StripSep is the glyph drawn between status-strip items. Empty means the
-	// neutral " │ " every skin uses by default.
+	// StripSep separates status-strip items; empty uses the default " │ ".
 	StripSep string
 }
 
-// Skin is one selectable look: a palette, the geometry the layout uses, and the grouping
-// of the root navigation. The panel ships four, chosen with --skin, so the shapes of the
-// interface stay the same while the look can be swapped without touching a screen.
-// Palettes come in pairs because the terminal's background is not known until startup.
+// Skin pairs dark/light palettes because the terminal background is known only at startup.
 type Skin struct {
 	ID    string
 	Name  string
@@ -61,8 +53,7 @@ type Skin struct {
 	Met   Metrics
 }
 
-// Style is a skin resolved for one terminal background. It embeds the palette so
-// the palette helpers stay reachable as methods.
+// Style is a Skin resolved for one background, embedding Palette for its helpers.
 type Style struct {
 	Palette
 	Met  Metrics
@@ -90,9 +81,7 @@ func DefaultSkin() Skin {
 	return jadeSkin()
 }
 
-// SkinByID resolves a skin from a flag value. Besides the ids it accepts single
-// letters in the order Skins returns them, which is what the system screen and
-// the prototype comparison hand out.
+// SkinByID resolves an ID or a single letter in Skins order, as the switcher prints.
 func SkinByID(id string) (Skin, bool) {
 	all := Skins()
 	id = strings.ToLower(strings.TrimSpace(id))
@@ -120,9 +109,6 @@ func (p Palette) Accented(s string) string {
 	return lipgloss.NewStyle().Foreground(p.Primary).Render(s)
 }
 
-// jadeSkin is the showpiece: rounded frames, tinted card bodies, a filled jade
-// bar carrying every card title and a brass second accent. It is the default,
-// because a panel that gets screenshotted should look deliberate.
 func jadeSkin() Skin {
 	return Skin{
 		ID:   "jade",
@@ -340,6 +326,3 @@ func graphiteSkin() Skin {
 		},
 	}
 }
-
-// PaletteOf keeps the historical entry points working: the default skin's
-// palettes are what Dark() and Light() always returned.

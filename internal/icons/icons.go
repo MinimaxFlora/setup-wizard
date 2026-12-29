@@ -1,10 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Adapted from EasySB (github.com/MinimaxFlora/EasySB), same author.
-// Package icons holds the glyph palette the panel draws with. Every glyph is one
-// narrow column wide and comes from the blocks, geometric shapes and arrows that
-// terminals ship in their default fonts, so the interface needs no font
-// installation and stays aligned on any machine. Plain ASCII stays available as
-// an explicit fallback for terminals that cannot render Unicode at all.
+// Package icons provides one-column glyphs from default terminal fonts, with ASCII fallback.
 package icons
 
 import (
@@ -12,9 +8,7 @@ import (
 	"strings"
 )
 
-// Set is the glyph palette for one rendering mode. The field names say what a
-// glyph is used for, not which picture it is: a new look replaces the glyphs and
-// leaves every call site alone.
+// Set names glyphs by use, not picture, so a new look leaves call sites alone.
 type Set struct {
 	ID        string
 	Host      string
@@ -44,8 +38,7 @@ type Set struct {
 	Download  string
 }
 
-// Symbols is the default palette: one weight-consistent family of geometric
-// shapes, diamonds, arrows and circles that reads clearly in monochrome.
+// Symbols is the default palette, readable in monochrome.
 func Symbols() Set {
 	return Set{
 		ID:        "symbols",
@@ -77,9 +70,7 @@ func Symbols() Set {
 	}
 }
 
-// ASCII is the fallback for terminals that cannot render Unicode. Every
-// glyph is a punctuation mark with an obvious meaning, never a bare letter:
-// a letter reads as a typo in a menu, a symbol reads as an icon.
+// ASCII is the non-Unicode fallback; glyphs are punctuation, never bare letters.
 func ASCII() Set {
 	return Set{
 		ID:        "ascii",
@@ -114,11 +105,7 @@ func ASCII() Set {
 // Detect picks the palette from the environment.
 func Detect() Set { return DetectEnv(os.Getenv) }
 
-// DetectEnv is Detect with an injectable environment for tests. Only an
-// explicit ASCII request or a terminal that cannot do Unicode (TERM=dumb,
-// a C/POSIX locale) leaves the symbols palette; xterm-family terminals,
-// including LuCI's ttyd, always get symbols. NO_COLOR is about colour,
-// not glyphs, and must never downgrade the icons.
+// DetectEnv is Detect with injectable env; only non-Unicode terminals fall back, never NO_COLOR.
 func DetectEnv(getenv func(string) string) Set {
 	switch strings.ToLower(strings.TrimSpace(getenv("SETUP_WIZARD_ICONS"))) {
 	case "0", "false", "no", "off", "ascii", "none", "plain":
@@ -140,8 +127,7 @@ func DetectEnv(getenv func(string) string) Set {
 	return Symbols()
 }
 
-// Glyph resolves an icon by field name so menus can store the name and
-// re-render correctly after the icon set is switched live.
+// Glyph resolves by field name so menus survive a live icon-set switch.
 func (s Set) Glyph(name string) string {
 	switch name {
 	case "Host":

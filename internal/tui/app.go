@@ -1,8 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Adapted from EasySB (github.com/MinimaxFlora/EasySB), same author.
-// Package tui is the panel: one Bubble Tea model holding the navigation
-// stack, the form/task/report screens, and a status snapshot that is
-// collected asynchronously and rendered from memory.
+// Package tui is the single Bubble Tea panel; rendering reads an async status snapshot from memory.
 package tui
 
 import (
@@ -60,13 +58,12 @@ type App struct {
 	lastLog []string
 }
 
-// guideState accumulates the network guide answers across screens.
 type guideState struct {
 	plan domain.NetworkPlan
 }
 
+// New builds the App, resolving flags and environment over saved choices.
 func New(sys *system.System, svc *features.Service, opts Options) *App {
-	// Persisted appearance/mirror choices; flags and environment win.
 	saved := sys.LoadSettings(context.Background())
 	skin := theme.DefaultSkin()
 	if id := firstNonEmpty(opts.SkinID, os.Getenv("SETUP_WIZARD_SKIN"), saved.Skin); id != "" {
@@ -88,23 +85,18 @@ func New(sys *system.System, svc *features.Service, opts Options) *App {
 	case "symbols":
 		ic = icons.Symbols()
 	}
-	// Language priority: --lang flag, then the user's saved TUI
-	// choice, then LuCI's language, then the POSIX locale, then the
-	// default. The bundle is shared with the service and system
-	// layers so every string renders in the same language.
+	// Language priority: flag, saved choice, LuCI, POSIX locale, default; the bundle is shared so all layers agree.
 	lang := i18n.Detect(firstNonEmpty(opts.Lang, saved.Language),
 		sys.UCIGet(context.Background(), "luci.main.lang"), localeEnv())
 	tr := i18n.New(lang)
 	sys.Tr, svc.Tr = tr, tr
-	// NO_COLOR only disables colour; it must not downgrade glyphs to
-	// ASCII letters (ttyd sets it while rendering Unicode fine).
+	// NO_COLOR must not downgrade glyphs: ttyd sets it while rendering Unicode fine.
 	a := &App{sys: sys, svc: svc, tr: tr, skin: skin, dark: dark, auto: auto, ic: ic}
 	a.stack = []*menu{a.rootMenu()}
 	return a
 }
 
-// persistAppearance saves skin/theme/icons so the next launch restores
-// them; failure is a toast, never a blocker for the live switch.
+// A save failure is only a toast; it must not block the live switch.
 func (a *App) persistAppearance() tea.Cmd {
 	themeName := "dark"
 	if !a.dark {
@@ -120,8 +112,7 @@ func (a *App) persistAppearance() tea.Cmd {
 	}
 }
 
-// toggleDark flips dark/light live and persists it; bound only to
-// the d key shown in the footer hints (no duplicate menu entry).
+// Bound only to the footer d key; no duplicate menu entry.
 func (a *App) toggleDark() tea.Cmd {
 	a.dark = !a.dark
 	a.auto = false
@@ -147,8 +138,7 @@ func (a *App) style() theme.Style { return a.skin.Style(a.dark) }
 // Mirror returns the currently selected acceleration source.
 func (a *App) Mirror() mirror.Source { return mirror.ByID(a.status.MirrorID) }
 
-// Init collects status and asks the terminal for its background; both
-// are commands, so startup never blocks on probing.
+// Init returns commands so startup never blocks on probing.
 func (a *App) Init() tea.Cmd {
 	cmds := []tea.Cmd{a.collectStatus()}
 	if a.auto {
@@ -278,8 +268,6 @@ func (a *App) handleKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	}
 
 	m := a.stack[len(a.stack)-1]
-	// Port-binding page: left/right/space flip the selected port's
-	// role in place, like iKuai's per-port assignment.
 	if m.binding && (key == "left" || key == "right" || key == "space") {
 		if m.index < len(a.binding.ports) {
 			a.togglePort(a.binding.ports[m.index].name)
@@ -337,7 +325,6 @@ func (a *App) View() tea.View {
 	return v
 }
 
-// localeEnv returns the POSIX locale from the environment.
 func localeEnv() string {
 	return firstNonEmpty(os.Getenv("LC_ALL"), os.Getenv("LC_MESSAGES"), os.Getenv("LANG"))
 }

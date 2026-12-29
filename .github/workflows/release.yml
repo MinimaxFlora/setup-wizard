@@ -61,8 +61,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          # Single v1.0.0 release: re-running overwrites the same assets
-          # instead of failing because the release already exists.
+          # Single v1.0.0 release: re-runs overwrite assets instead of failing.
           if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
             gh release upload "$GITHUB_REF_NAME" --clobber \
               dist/zerowrt-x86_64 \

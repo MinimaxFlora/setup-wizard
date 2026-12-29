@@ -12,9 +12,7 @@ import (
 	"github.com/MinimaxFlora/setup-wizard/internal/system"
 )
 
-// The uninstall package registers a top-level VUM menu in its Lua
-// controller and hard-codes admin/vum/uninstall in its JS; both must
-// move under Services together or the page APIs 404.
+// TestMoveUninstallMenu: Lua and JS both hard-code admin/vum/uninstall; both must move or APIs 404.
 func TestMoveUninstallMenu(t *testing.T) {
 	root := t.TempDir()
 	controller := filepath.Join(root, "usr/lib/lua/luci/controller/uninstall.lua")

@@ -13,8 +13,7 @@ import (
 	"github.com/MinimaxFlora/setup-wizard/internal/system"
 )
 
-// recorder is a fake host: it logs every command and answers uci
-// show/get from fixtures, so tests assert exact UCI writes.
+// recorder is a fake host logging commands and answering uci show/get from fixtures.
 type recorder struct {
 	calls   []string
 	network string
@@ -316,8 +315,7 @@ func TestRestoreDefaultNetworkWrites(t *testing.T) {
 	if rec.has("ports=eth1") {
 		t.Error("WAN port must not be in the LAN bridge")
 	}
-	// No last-configuration slot is kept: the official default is the
-	// only restore target.
+	// No last-configuration slot: the official default is the only restore target.
 	if _, err := os.Stat(filepath.Join(root, "etc/zerowrt-wizard")); !os.IsNotExist(err) {
 		t.Errorf("last-network slot must not be created: %v", err)
 	}
@@ -349,9 +347,7 @@ func TestPortBindingAllLANAndSinglePort(t *testing.T) {
 	}
 }
 
-// TestDiagnosticsRedacted pins the feedback report: it carries version,
-// firmware, network mode and plugin state, writes the tmp file, and can
-// never contain secrets because none are ever read.
+// TestDiagnosticsRedacted pins that the report can never contain secrets: none are ever read.
 func TestDiagnosticsRedacted(t *testing.T) {
 	svc, rec, root := testService(t)
 	rec.gets["network.lan.ipaddr"] = "10.0.0.1/24"
@@ -376,9 +372,7 @@ func TestDiagnosticsRedacted(t *testing.T) {
 	}
 }
 
-// TestToggleIPv6NeverRestartsNetwork pins the ttyd incident fix: a
-// WAN6-only toggle must reload netifd and restart odhcpd, never tear
-// down br-lan with a full network restart.
+// TestToggleIPv6NeverRestartsNetwork pins the ttyd fix: reload netifd, never restart network.
 func TestToggleIPv6NeverRestartsNetwork(t *testing.T) {
 	for _, enable := range []bool{false, true} {
 		svc, rec, _ := testService(t)

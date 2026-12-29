@@ -21,8 +21,6 @@ func ping(ctx context.Context, host string) bool {
 	return exec.CommandContext(ctx, "ping", "-c2", "-W2", host).Run() == nil
 }
 
-// Connectivity runs read-only reachability checks, each with its own
-// timeout so a dead network cannot hang the wizard.
 func (s *Service) Connectivity(ctx context.Context) (string, error) {
 	var b strings.Builder
 	if gw := s.Sys.DefaultGateway(); gw != "" && ping(ctx, gw) {
@@ -66,8 +64,6 @@ func httpsOK(ctx context.Context) bool {
 	return resp.StatusCode < 500
 }
 
-// SpeedtestInstalled reports whether the Netspeed Test plugin
-// (luci-app-netspeedtest, Ookla CLI in speedtest-cli) is present.
 func (s *Service) SpeedtestInstalled(ctx context.Context) bool {
 	if _, err := s.Sys.Run(ctx, s.Sys.APK, "info", "-e", "luci-app-netspeedtest"); err != nil {
 		return false
@@ -76,10 +72,7 @@ func (s *Service) SpeedtestInstalled(ctx context.Context) bool {
 	return err == nil
 }
 
-// Speedtest runs the Ookla binary from luci-app-netspeedtest and
-// streams progress to log. The plugin's own wrapper script produces
-// no numbers, so the binary is called directly for JSON results
-// (ping.latency ms, download/upload bandwidth in bytes/s).
+// Speedtest calls the Ookla binary directly: the plugin wrapper emits no numbers.
 func (s *Service) Speedtest(ctx context.Context, log func(string)) (string, error) {
 	if log == nil {
 		log = func(string) {}
