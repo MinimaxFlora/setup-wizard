@@ -520,7 +520,19 @@ func (a *App) pluginMenu() *menu {
 	items := []item{}
 	for _, p := range features.Plugins {
 		plugin := p
-		items = append(items, item{icon: "Tool", label: plugin.DisplayName(a.tr), desc: a.t(plugin.Desc),
+		desc := a.t(plugin.Desc)
+		if !plugin.Supported(a.status.Arch) {
+			// Shown but not installable, so users learn it exists for x86_64 only.
+			desc += " (" + a.t("plugin.arch_only", plugin.DisplayName(a.tr), plugin.ArchOnly, a.status.Arch) + ")"
+			items = append(items, item{icon: "Tool", label: plugin.DisplayName(a.tr), desc: desc,
+				action: func(a *App) tea.Cmd {
+					a.report = &reportModel{title: plugin.DisplayName(a.tr),
+						body: a.t("plugin.arch_only", plugin.DisplayName(a.tr), plugin.ArchOnly, a.status.Arch), isErr: true}
+					return nil
+				}})
+			continue
+		}
+		items = append(items, item{icon: "Tool", label: plugin.DisplayName(a.tr), desc: desc,
 			action: func(a *App) tea.Cmd { return a.pluginAction(plugin) }})
 	}
 	return &menu{title: a.t("menu.plugins"), items: items}

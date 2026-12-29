@@ -27,6 +27,8 @@ type Plugin struct {
 	// Asset is the .run name, or the base for arch-specific <base>-<arch>.run assets.
 	Asset        string
 	ArchSpecific bool
+	// ArchOnly restricts the plugin to one architecture (e.g. x86_64).
+	ArchOnly string
 }
 
 // DisplayName translates only the uninstaller; other plugin names are brands.
@@ -40,8 +42,16 @@ func (p Plugin) DisplayName(tr *i18n.Bundle) string {
 	return p.Name
 }
 
+// Supported reports whether the plugin may install on arch; empty arch is unknown, not a refusal.
+func (p Plugin) Supported(arch string) bool {
+	return p.ArchOnly == "" || arch == "" || arch == p.ArchOnly
+}
+
 // AssetFor falls back to aarch64_generic for unknown aarch64 variants and errors otherwise.
 func (p Plugin) AssetFor(arch string) (string, error) {
+	if p.ArchOnly != "" && arch != p.ArchOnly {
+		return "", i18n.Errf("plugin.arch_only", p.Name, p.ArchOnly, arch)
+	}
 	if !p.ArchSpecific {
 		return p.Asset, nil
 	}
@@ -63,6 +73,8 @@ var Plugins = []Plugin{
 	{ID: "passwall", Name: "PassWall", Desc: "plugin.passwall.desc", Asset: "luci-app-passwall", ArchSpecific: true},
 	{ID: "passwall2", Name: "PassWall2", Desc: "plugin.passwall2.desc", Asset: "luci-app-passwall2", ArchSpecific: true},
 	{ID: "uninstall", Name: "plugin.uninstall.name", Desc: "plugin.uninstall.desc", Asset: "luci-app-uninstall.run"},
+	{ID: "store", Name: "iStore", Desc: "plugin.store.desc", Asset: "luci-app-store.run"},
+	{ID: "quickstart", Name: "QuickStart", Desc: "plugin.quickstart.desc", Asset: "luci-app-quickstart-x86_64.run", ArchOnly: "x86_64"},
 }
 
 // PreparePlugin downloads and checksum-verifies a .run without executing it.

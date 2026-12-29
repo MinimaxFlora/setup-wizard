@@ -66,8 +66,10 @@ new version tags. Entries below record the full v1.0.0 feature set.
   recovered with **Restore default network configuration**, which returns
   network/dhcp/firewall to the official OpenWrt default structure (LAN at
   ZeroWrt's factory 10.0.0.1/24).
-- Plugin market: AdGuardHome, OpenClash, Nikki, PassWall, PassWall2 and
-  Advanced uninstall, all installed through SHA-256-verified `.run`
+- Plugin market: AdGuardHome, OpenClash, Nikki, PassWall, PassWall2,
+  Advanced uninstall, iStore (all architectures) and QuickStart
+  (x86_64 only, shown but not installable elsewhere), all installed
+  through SHA-256-verified `.run`
   packages from the fixed `package` release.
 - Acceleration-source picker (sources verified from OpenClash's bundled
   list) for plugin downloads and self-update; checksum verification is

@@ -79,3 +79,35 @@ func TestMoveUninstallMenuAbortsOnUnknownShape(t *testing.T) {
 		t.Fatal("multi-line parent entry must abort migration")
 	}
 }
+
+func TestPluginMarketStoreAndQuickStart(t *testing.T) {
+	byID := map[string]Plugin{}
+	for _, p := range Plugins {
+		byID[p.ID] = p
+	}
+	store, ok := byID["store"]
+	if !ok || store.Asset != "luci-app-store.run" {
+		t.Fatalf("iStore market entry wrong: %+v", store)
+	}
+	if asset, err := store.AssetFor("aarch64_cortex-a53"); err != nil || asset != "luci-app-store.run" {
+		t.Errorf("iStore is arch-generic: %s %v", asset, err)
+	}
+	qs, ok := byID["quickstart"]
+	if !ok || qs.ArchOnly != "x86_64" {
+		t.Fatalf("QuickStart market entry wrong: %+v", qs)
+	}
+	if asset, err := qs.AssetFor("x86_64"); err != nil || asset != "luci-app-quickstart-x86_64.run" {
+		t.Errorf("QuickStart x86_64 asset: %s %v", asset, err)
+	}
+	for _, arch := range []string{"aarch64_generic", "aarch64_cortex-a53", "arm_cortex-a7"} {
+		if _, err := qs.AssetFor(arch); err == nil {
+			t.Errorf("QuickStart must refuse %s", arch)
+		}
+		if qs.Supported(arch) {
+			t.Errorf("QuickStart Supported(%s) = true", arch)
+		}
+	}
+	if !qs.Supported("x86_64") || !qs.Supported("") {
+		t.Error("QuickStart must support x86_64 and unknown arch probe")
+	}
+}

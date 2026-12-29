@@ -368,8 +368,12 @@ Restoring feeds rebuilds `/etc/apk/repositories.d/distfeeds.list`:
 
 ## Plugin market
 
-The market offers AdGuardHome, OpenClash, Nikki, PassWall, PassWall2, and
-Advanced uninstall. (OpenBox is not offered: it is closed-source and
+The market offers AdGuardHome, OpenClash, Nikki, PassWall, PassWall2,
+Advanced uninstall, iStore (arch-generic `luci-app-store.run`), and
+QuickStart (`luci-app-quickstart-x86_64.run`, x86_64 only: on other
+architectures the entry is shown with an unsupported note and cannot
+install; `AssetFor` refuses before any download). Post-install
+verification is `apk info -e luci-app-<id>` for every plugin. (OpenBox is not offered: it is closed-source and
 not distributed.) Every plugin follows the same flow:
 
 1. Download `<asset>.run` and `<asset>.run.sha256` from this repository's

@@ -103,6 +103,8 @@ already-bound WAN port and never asks about ports.
 - **PassWall** — multi-protocol proxy client.
 - **PassWall2** — the second generation of PassWall.
 - **Advanced uninstall** — deep removal of plugins and their leftovers.
+- **iStore** — app store (all architectures).
+- **QuickStart** — home dashboard (x86_64 only; shown but not installable on other architectures).
 
 Every plugin is downloaded as a `.run` installer plus its `.sha256` file
 from this repository's fixed `package` release, through the selected
