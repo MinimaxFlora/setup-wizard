@@ -65,12 +65,12 @@ func (s *System) SaveSettings(ctx context.Context, kv map[string]string) error {
 	sort.Strings(keys)
 	for _, k := range keys {
 		if err := s.UCISet(ctx, "zerotools.settings."+k, kv[k]); err != nil {
-			s.UCIRevert(ctx, "zerowrt")
+			s.UCIRevert(ctx, "zerotools")
 			return i18n.Wrap("settings.save_failed", err)
 		}
 	}
-	if err := s.UCICommit(ctx, "zerowrt"); err != nil {
-		s.UCIRevert(ctx, "zerowrt")
+	if err := s.UCICommit(ctx, "zerotools"); err != nil {
+		s.UCIRevert(ctx, "zerotools")
 		return i18n.Wrap("settings.save_failed", err)
 	}
 	return nil

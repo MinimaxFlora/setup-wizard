@@ -136,7 +136,7 @@ func TestSaveSettingsCreatesConfigFile(t *testing.T) {
 	for _, want := range []string{
 		"uci set zerotools.settings=settings",
 		"uci set zerotools.settings.mirror=gh-proxy",
-		"uci commit zerowrt",
+		"uci commit zerotools",
 	} {
 		if !strings.Contains(joined, want) {
 			t.Errorf("missing %q in:\n%s", want, joined)

@@ -6,6 +6,11 @@ new version tags. Entries below record the full v1.0.0 feature set.
 
 ## v1.0.0
 
+- **Settings save commits the right UCI package:** acceleration-source,
+  language, skin, theme, and icon choices were staged into
+  `zerotools.settings` but committed as the pre-rename `zerowrt`
+  package, so switching any of them errored on device; commit/revert
+  now target `zerotools`.
 - **Advanced-uninstall menu move no longer crashes LuCI:** the parent
   VUM entry is neutralised in place (variable kept as a dummy table)
   instead of deleting its line, menu.d JSON is rewritten structurally,
