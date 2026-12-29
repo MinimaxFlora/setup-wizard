@@ -81,7 +81,7 @@ WAN6 DHCPv6、LAN DHCP/DHCPv6/RA 開啟、fw4 預設區域與轉發），不重�
 
 所有插件都從本倉庫固定的 `package` 發布下載 `.run` 安裝包及對應的
 `.sha256` 檔案，經所選加速來源下載；SHA-256 校驗通過後才執行安裝包。
-下載顯示一條進度條（百分比、大小、速度），安裝只顯示狀態，不退出介面；
+下載前先檢查 overlay 可用空間是否夠外掛估算佔用（約安裝包 3 倍），不夠則不下載並提示需/可用 MiB。下載顯示一條進度條（百分比、大小、速度），安裝只顯示狀態，不退出介面；
 失敗時提取報錯行顯示，Esc 可取消並終止安裝程序。
 
 ### 加速來源選擇（在基本設定裡）
@@ -177,7 +177,6 @@ go test -race ./...
 CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -mod=vendor -trimpath -o /tmp/zerotools-x86_64 ./cmd/zerowrt
 CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -mod=vendor -trimpath -o /tmp/zerotools-arm64 ./cmd/zerowrt
 go mod tidy && go mod vendor && git diff --exit-code -- go.mod go.sum vendor
-shellcheck scripts/*.sh
 ```
 
 CI 還會檢查 `Makefile` 的套件版本與程式碼中的版本一致。架構、各選單

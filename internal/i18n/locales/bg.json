@@ -208,6 +208,7 @@
  "plugin.installer_failed": "Инсталаторът на %s излезе необичайно: %s",
  "plugin.nikki.desc": "Mihomo прокси клиент",
  "plugin.no_package": "Няма пакет %s за архитектура %s (само x86_64 / aarch64)",
+ "plugin.no_space": "Недостатъчно място за %s: нужни са около %d MiB, свободни са %d MiB. Освободете място.",
  "plugin.openclash.desc": "Clash прокси клиент",
  "plugin.passwall.desc": "Многопротоколен прокси клиент",
  "plugin.passwall2.desc": "PassWall второ поколение",

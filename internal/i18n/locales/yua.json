@@ -208,6 +208,7 @@
  "plugin.installer_failed": "%s instalador jóok' anormalmente: %s",
  "plugin.nikki.desc": "Cliente proxy Mihomo",
  "plugin.no_package": "Mina'an paquete %s uti'al u arquitectura %s (x86_64 leti' aarch64 chéen)",
+ "plugin.no_space": "Ma' u'uchuk u kúuchil utia'al %s: k'abéet bey %d MiB, chéen %d MiB jáalk'ab. Jáalk'abkuns kúuchil.",
  "plugin.openclash.desc": "Clash proxy cliente",
  "plugin.passwall.desc": "Cliente proxy ya'ab k'oja'ano'ob protocolos",
  "plugin.passwall2.desc": "PassWall u ka'a ch'i'ibal",

@@ -10,6 +10,10 @@ new version tags. Entries below record the full v1.0.0 feature set.
   VUM entry is neutralised in place (variable kept as a dummy table)
   instead of deleting its line, menu.d JSON is rewritten structurally,
   and unrecognised controller shapes abort the move untouched.
+- **Plugin installs check overlay free space first** (statfs on
+  `/overlay`); each plugin carries a `NeedMiB` estimate (about 3x its
+  largest `.run`, floored at 8 MiB) and insufficient space refuses
+  before downloading, stating needed vs free MiB.
 - **Plugin installs show one progress bar** (percent, size, rate) and a
   clean installing/done status; failures show extracted error lines
   instead of the full installer log.

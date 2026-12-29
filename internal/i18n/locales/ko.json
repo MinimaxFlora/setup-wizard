@@ -208,6 +208,7 @@
  "plugin.installer_failed": "%s 설치 프로그램이 비정상적으로 종료되었습니다: %s",
  "plugin.nikki.desc": "Mihomo 프록시 클라이언트",
  "plugin.no_package": "아키텍처 %s용 %s 패키지 없음(x86_64 / aarch64 전용)",
+ "plugin.no_space": "%s 설치 공간이 부족합니다: 약 %d MiB 필요, 사용 가능 %d MiB. 공간을 확보하세요.",
  "plugin.openclash.desc": "Clash 프록시 클라이언트",
  "plugin.passwall.desc": "다중 프로토콜 프록시 클라이언트",
  "plugin.passwall2.desc": "PassWall 2세대",

@@ -208,6 +208,7 @@
  "plugin.installer_failed": "Programul de instalare %s a ieșit anormal: %s",
  "plugin.nikki.desc": "Client proxy Mihomo",
  "plugin.no_package": "Niciun pachet %s pentru arhitectura %s (doar x86_64 / aarch64)",
+ "plugin.no_space": "Spațiu insuficient pentru %s: sunt necesari circa %d MiB, liberi %d MiB. Eliberați spațiu.",
  "plugin.openclash.desc": "Ciocnire client proxy",
  "plugin.passwall.desc": "Client proxy multi-protocol",
  "plugin.passwall2.desc": "PassWall a doua generație",

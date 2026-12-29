@@ -208,6 +208,7 @@
  "plugin.installer_failed": "%s-installationsprogrammet avslutades onormalt: %s",
  "plugin.nikki.desc": "Mihomo proxy-klient",
  "plugin.no_package": "Inget %s-paket för arkitektur %s (endast x86_64 / aarch64)",
+ "plugin.no_space": "Inte tillräckligt med utrymme för %s: behöver ca %d MiB, endast %d MiB ledigt. Frigör utrymme.",
  "plugin.openclash.desc": "Clash proxy-klient",
  "plugin.passwall.desc": "Multi-protokoll proxy-klient",
  "plugin.passwall2.desc": "PassWall andra generationen",

@@ -92,8 +92,7 @@ WAN 최대 1개, 전체 LAN 가능, 단일 포트는 LAN만)과 변경 요약 �
 
 모든 플러그인은 이 저장소의 고정 `package` 릴리스에서 `.run` 설치 프로그램과
 대응하는 `.sha256` 파일을 선택한 가속 소스를 통해 다운로드합니다. 설치
-프로그램은 SHA-256 체크섬 검증을 통과한 뒤에만 실행됩니다. 다운로드
-다운로드는 진행 막대(퍼센트, 크기, 속도) 하나로 표시되고 설치는 상태만
+프로그램은 SHA-256 체크섬 검증을 통과한 뒤에만 실행됩니다. 다운로드 전에 overlay 여유 공간이 플러그인 예상 필요량(설치 프로그램의 약 3배)에 충분한지 확인하고, 부족하면 다운로드하지 않고 필요/여유 MiB를 표시합니다. 다운로드는 진행 막대(퍼센트, 크기, 속도) 하나로 표시되고 설치는 상태만
 표시됩니다. 실패 시 오류 줄을 추출해 보여주며 Esc로 취소할 수 있습니다.
 
 ### 가속 소스 선택(기본 설정 안)
@@ -194,7 +193,6 @@ go test -race ./...
 CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -mod=vendor -trimpath -o /tmp/zerotools-x86_64 ./cmd/zerowrt
 CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -mod=vendor -trimpath -o /tmp/zerotools-arm64 ./cmd/zerowrt
 go mod tidy && go mod vendor && git diff --exit-code -- go.mod go.sum vendor
-shellcheck scripts/*.sh
 ```
 
 CI에서는 추가로 `Makefile` 패키지 버전과 코드 속 버전이 일치하는지도

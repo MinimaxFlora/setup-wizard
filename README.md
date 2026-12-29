@@ -109,7 +109,7 @@ already-bound WAN port and never asks about ports.
 Every plugin is downloaded as a `.run` installer plus its `.sha256` file
 from this repository's fixed `package` release, through the selected
 acceleration source. The installer runs only after the SHA-256 checksum
-verifies. Downloads show one progress bar (percent, size, rate) and
+verifies. Before downloading, overlay free space is checked against the plugin's estimated need (about 3x the installer size); if it cannot fit, nothing is downloaded and the needed/free MiB are shown. Downloads show one progress bar (percent, size, rate) and
 installs show a clean status inside the TUI frame — the panel never exits
 to the raw terminal; failures show the extracted error lines, and Esc
 cancels and kills the installer.
@@ -216,7 +216,6 @@ go test -race ./...
 CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -mod=vendor -trimpath -o /tmp/zerotools-x86_64 ./cmd/zerowrt
 CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -mod=vendor -trimpath -o /tmp/zerotools-arm64 ./cmd/zerowrt
 go mod tidy && go mod vendor && git diff --exit-code -- go.mod go.sum vendor
-shellcheck scripts/*.sh
 ```
 
 CI additionally checks that the `Makefile` package version matches the

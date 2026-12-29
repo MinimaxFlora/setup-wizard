@@ -208,6 +208,7 @@
  "plugin.installer_failed": "Pemasang %s keluar secara tidak normal: %s",
  "plugin.nikki.desc": "Pelanggan proksi Mihomo",
  "plugin.no_package": "Tiada pakej %s untuk seni bina %s (x86_64 / aarch64 sahaja)",
+ "plugin.no_space": "Ruang tidak cukup untuk %s: perlu kira-kira %d MiB, hanya %d MiB kosong. Kosongkan ruang dahulu.",
  "plugin.openclash.desc": "Pelanggan proksi Clash",
  "plugin.passwall.desc": "Pelanggan proksi berbilang protokol",
  "plugin.passwall2.desc": "PassWall generasi kedua",

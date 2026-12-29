@@ -208,6 +208,7 @@
  "plugin.installer_failed": "Inštalačný program %s sa skončil abnormálne: %s",
  "plugin.nikki.desc": "Mihomo proxy klient",
  "plugin.no_package": "Žiadny balík %s pre architektúru %s (iba x86_64 / aarch64)",
+ "plugin.no_space": "Nedostatok miesta pre %s: treba asi %d MiB, voľných je %d MiB. Uvoľnite miesto.",
  "plugin.openclash.desc": "Clash proxy klienta",
  "plugin.passwall.desc": "Multiprotokolový proxy klient",
  "plugin.passwall2.desc": "PassWall druhej generácie",

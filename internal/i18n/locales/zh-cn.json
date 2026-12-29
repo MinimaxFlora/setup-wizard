@@ -208,6 +208,7 @@
  "plugin.installer_failed": "%s 安装程序退出异常: %s",
  "plugin.nikki.desc": "Mihomo 代理客户端",
  "plugin.no_package": "架构 %s 暂无 %s 安装包（仅 x86_64 / aarch64）",
+ "plugin.no_space": "空间不足，无法安装 %s：约需 %d MiB，可用仅 %d MiB。请先清理空间或卸载插件。",
  "plugin.openclash.desc": "Clash 代理客户端",
  "plugin.passwall.desc": "多协议代理客户端",
  "plugin.passwall2.desc": "PassWall 第二代",

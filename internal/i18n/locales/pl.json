@@ -208,6 +208,7 @@
  "plugin.installer_failed": "Instalator %s zakończył działanie nieprawidłowo: %s",
  "plugin.nikki.desc": "Klient proxy Mihomo",
  "plugin.no_package": "Brak pakietu %s dla architektury %s (tylko x86_64 / aarch64)",
+ "plugin.no_space": "Brak miejsca na %s: potrzeba ok. %d MiB, wolne %d MiB. Zwolnij miejsce.",
  "plugin.openclash.desc": "Konflikt klienta proxy",
  "plugin.passwall.desc": "Wieloprotokołowy klient proxy",
  "plugin.passwall2.desc": "PassWall drugiej generacji",

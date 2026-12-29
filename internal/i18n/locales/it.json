@@ -208,6 +208,7 @@
  "plugin.installer_failed": "Il programma di installazione di %s è stato chiuso in modo anomalo: %s",
  "plugin.nikki.desc": "Client proxy Mihomo",
  "plugin.no_package": "Nessun pacchetto %s per l'architettura %s (solo x86_64 / aarch64)",
+ "plugin.no_space": "Spazio insufficiente per %s: servono circa %d MiB, liberi %d MiB. Liberare spazio.",
  "plugin.openclash.desc": "Client proxy di scontro",
  "plugin.passwall.desc": "Client proxy multiprotocollo",
  "plugin.passwall2.desc": "PassWall seconda generazione",

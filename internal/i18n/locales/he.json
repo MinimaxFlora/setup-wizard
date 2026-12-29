@@ -208,6 +208,7 @@
  "plugin.installer_failed": "מתקין %s יצא בצורה לא תקינה: %s",
  "plugin.nikki.desc": "לקוח פרוקסי Mihomo",
  "plugin.no_package": "אין חבילת %s עבור ארכיטקטורת %s (x86_64 / aarch64 בלבד)",
+ "plugin.no_space": "אין מספיק מקום להתקנת %s: דרושים כ־%d MiB, פנויים רק %d MiB. פנו מקום תחילה.",
  "plugin.openclash.desc": "לקוח פרוקסי Clash",
  "plugin.passwall.desc": "לקוח פרוקסי מרובה פרוטוקולים",
  "plugin.passwall2.desc": "PassWall דור שני",

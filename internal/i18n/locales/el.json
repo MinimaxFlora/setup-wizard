@@ -208,6 +208,7 @@
  "plugin.installer_failed": "Το πρόγραμμα εγκατάστασης %s εξήλθε ασυνήθιστα: %s",
  "plugin.nikki.desc": "Πελάτης διακομιστή μεσολάβησης Mihomo",
  "plugin.no_package": "Δεν υπάρχει πακέτο %s για αρχιτεκτονική %s (μόνο x86_64 / aarch64)",
+ "plugin.no_space": "Ανεπαρκής χώρος για %s: χρειάζονται περίπου %d MiB, ελεύθερα %d MiB. Ελευθερώστε χώρο.",
  "plugin.openclash.desc": "Σύγκρουση προγράμματος-πελάτη μεσολάβησης",
  "plugin.passwall.desc": "Πελάτης μεσολάβησης πολλαπλών πρωτοκόλλων",
  "plugin.passwall2.desc": "PassWall δεύτερης γενιάς",

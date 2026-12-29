@@ -43,7 +43,7 @@ jobs:
             echo "tag $GITHUB_REF_NAME does not match PKG_VERSION $pkg_version" >&2
             exit 1
           fi
-          ./scripts/build-packages.sh "$version"
+          go run ./tools/build-packages "$version"
           mv dist/packages/* dist/
           rmdir dist/packages
           ls -l dist

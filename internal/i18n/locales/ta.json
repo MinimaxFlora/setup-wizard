@@ -208,6 +208,7 @@
  "plugin.installer_failed": "%s நிறுவி அசாதாரணமாக வெளியேறியது: %s",
  "plugin.nikki.desc": "மிஹோமோ ப்ராக்ஸி கிளையன்ட்",
  "plugin.no_package": "%s கட்டிடக்கலைக்கு %s தொகுப்பு இல்லை (x86_64 / aarch64 மட்டும்)",
+ "plugin.no_space": "%s நிறுவ இடம் போதாது: சுமார் %d MiB தேவை, %d MiB மட்டுமே காலி. இடத்தை விடுவிக்கவும்.",
  "plugin.openclash.desc": "க்ளாஷ் ப்ராக்ஸி கிளையன்ட்",
  "plugin.passwall.desc": "மல்டி புரோட்டோகால் ப்ராக்ஸி கிளையன்ட்",
  "plugin.passwall2.desc": "பாஸ்வால் இரண்டாம் தலைமுறை",

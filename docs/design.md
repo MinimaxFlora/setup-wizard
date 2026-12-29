@@ -376,6 +376,7 @@ install; `AssetFor` refuses before any download). Post-install
 verification is `apk info -e luci-app-<id>` for every plugin. (OpenBox is not offered: it is closed-source and
 not distributed.) Every plugin follows the same flow:
 
+0. Check overlay free space (statfs Bavail on `/overlay`, falling back to `/`) against the plugin's `NeedMiB` estimate (about 3x the largest `.run` asset, floored at 8 MiB for feed dependencies); insufficient space refuses before any download, stating needed vs free MiB. A probe failure does not block the install.
 1. Download `<asset>.run` and `<asset>.run.sha256` from this repository's
    fixed `package` release, through the selected acceleration source.
 2. Verify the SHA-256. A missing checksum file or a mismatch aborts before
@@ -447,7 +448,7 @@ gofmt, `go vet`, staticcheck, `go test -race ./...`, linux amd64 and
 arm64 cross-compilation from `vendor/`, vendor consistency
 (`go mod tidy && go mod vendor` must produce no diff), version consistency
 (the `Makefile` `PKG_VERSION` must equal the version in code), and
-shellcheck on `scripts/*.sh`.
+no shell scripts are used; build tooling is Go (`tools/build-packages`).
 
 Mocked tests prove the `uci` writes and control flow; they do not prove
 behavior on real hardware. Changes to network actions should additionally

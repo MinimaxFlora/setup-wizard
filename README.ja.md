@@ -98,7 +98,7 @@ LAN のみ）と変更サマリー確認を行います。ネットワークガ�
 すべてのプラグインは、このリポジトリの固定 `package` リリースから `.run`
 インストーラーと対応する `.sha256` ファイルを、選択した加速ソース経由で
 ダウンロードします。インストーラーは SHA-256 チェックサムの検証に合格した
-場合にのみ実行されます。ダウンロードは進捗バー（パーセント、サイズ、速度）1本で表示され、
+場合にのみ実行されます。ダウンロード前に overlay の空き容量がプラグインの推定必要量（インストーラーの約3倍）に足りるか確認し、不足ならダウンロードせず必要/空き MiB を表示します。ダウンロードは進捗バー（パーセント、サイズ、速度）1本で表示され、
 インストールはステータスのみ表示されます。失敗時はエラー行を抽出して
 表示し、Esc でキャンセルできます。
 
@@ -205,7 +205,6 @@ go test -race ./...
 CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -mod=vendor -trimpath -o /tmp/zerotools-x86_64 ./cmd/zerowrt
 CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -mod=vendor -trimpath -o /tmp/zerotools-arm64 ./cmd/zerowrt
 go mod tidy && go mod vendor && git diff --exit-code -- go.mod go.sum vendor
-shellcheck scripts/*.sh
 ```
 
 CI ではさらに、`Makefile` のパッケージバージョンとコード内のバージョンが

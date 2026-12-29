@@ -208,6 +208,7 @@
  "plugin.installer_failed": "Ang %s installer ay hindi normal na lumabas: %s",
  "plugin.nikki.desc": "Mihomo proxy client",
  "plugin.no_package": "Walang %s package para sa arkitektura %s (x86_64 / aarch64 lang)",
+ "plugin.no_space": "Kulang ang espasyo para sa %s: kailangan ng mga %d MiB, %d MiB lang ang libre. Magbakante muna.",
  "plugin.openclash.desc": "Clash proxy client",
  "plugin.passwall.desc": "Multi-protocol proxy client",
  "plugin.passwall2.desc": "PassWall ikalawang henerasyon",

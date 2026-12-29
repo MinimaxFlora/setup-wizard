@@ -208,6 +208,7 @@
  "plugin.installer_failed": "O instalador %s saiu de forma anormal: %s",
  "plugin.nikki.desc": "Cliente proxy Mihomo",
  "plugin.no_package": "Nenhum pacote %s para arquitetura %s (somente x86_64/aarch64)",
+ "plugin.no_space": "Espaço insuficiente para %s: são precisos cerca de %d MiB, livres %d MiB. Liberte espaço.",
  "plugin.openclash.desc": "Cliente proxy de conflito",
  "plugin.passwall.desc": "Cliente proxy multiprotocolo",
  "plugin.passwall2.desc": "PassWall segunda geração",

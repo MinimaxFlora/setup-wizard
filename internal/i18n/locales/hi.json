@@ -208,6 +208,7 @@
  "plugin.installer_failed": "%s इंस्टॉलर असामान्य रूप से बाहर निकल गया: %s",
  "plugin.nikki.desc": "मिहोमो प्रॉक्सी क्लाइंट",
  "plugin.no_package": "आर्किटेक्चर %s के लिए कोई %s पैकेज नहीं (केवल x86_64 / aarch64)",
+ "plugin.no_space": "%s के लिए जगह कम है: लगभग %d MiB चाहिए, केवल %d MiB खाली है। पहले जगह खाली करें।",
  "plugin.openclash.desc": "प्रॉक्सी क्लाइंट से टकराव",
  "plugin.passwall.desc": "मल्टी-प्रोटोकॉल प्रॉक्सी क्लाइंट",
  "plugin.passwall2.desc": "पासवॉल दूसरी पीढ़ी",

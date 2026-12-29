@@ -83,7 +83,7 @@ WAN 至多一个、可全 LAN、单口只能 LAN）并汇总确认。网络向�
 
 所有插件都从本仓库固定的 `package` 发布下载 `.run` 安装包及对应的
 `.sha256` 文件，经所选加速源下载；SHA-256 校验通过后才运行安装包。
-下载显示一条进度条（百分比、大小、速度），安装只显示状态，全程不退出
+下载前先检查 overlay 可用空间是否够插件估算占用（约安装包 3 倍），不够则不下载并提示需/可用 MiB。下载显示一条进度条（百分比、大小、速度），安装只显示状态，全程不退出
 界面往终端裸打；失败时提取报错行显示，Esc 可取消并终止安装进程。
 
 ### 加速源选择（在基本设置里）
@@ -178,7 +178,6 @@ go test -race ./...
 CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -mod=vendor -trimpath -o /tmp/zerotools-x86_64 ./cmd/zerowrt
 CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -mod=vendor -trimpath -o /tmp/zerotools-arm64 ./cmd/zerowrt
 go mod tidy && go mod vendor && git diff --exit-code -- go.mod go.sum vendor
-shellcheck scripts/*.sh
 ```
 
 CI 还会检查 `Makefile` 的包版本与代码中的版本一致。架构、各菜单项背后

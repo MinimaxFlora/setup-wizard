@@ -208,6 +208,7 @@
  "plugin.installer_failed": "Программа установки %s завершилась аварийно: %s",
  "plugin.nikki.desc": "Прокси-клиент Mihomo",
  "plugin.no_package": "Нет пакета %s для архитектуры %s (только x86_64/aarch64)",
+ "plugin.no_space": "Недостаточно места для %s: нужно около %d MiB, свободно %d MiB. Освободите место.",
  "plugin.openclash.desc": "Прокси-клиент Clash",
  "plugin.passwall.desc": "Многопротокольный прокси-клиент",
  "plugin.passwall2.desc": "PassWall второго поколения",

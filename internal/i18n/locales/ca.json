@@ -208,6 +208,7 @@
  "plugin.installer_failed": "L'instal·lador %s s'ha sortit de manera anormal: %s",
  "plugin.nikki.desc": "Client proxy Mihomo",
  "plugin.no_package": "No hi ha paquet %s per a l'arquitectura %s (només x86_64 / aarch64)",
+ "plugin.no_space": "Espai insuficient per instal·lar %s: calen uns %d MiB i només n'hi ha %d MiB lliures. Allibereu espai.",
  "plugin.openclash.desc": "Client proxy de xoc",
  "plugin.passwall.desc": "Client proxy multiprotocol",
  "plugin.passwall2.desc": "PassWall segona generació",

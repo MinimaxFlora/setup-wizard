@@ -208,6 +208,7 @@
  "plugin.installer_failed": "Інсталятор %s вийшов ненормально: %s",
  "plugin.nikki.desc": "Проксі-клієнт Mihomo",
  "plugin.no_package": "Немає пакета %s для архітектури %s (лише x86_64 / aarch64)",
+ "plugin.no_space": "Недостатньо місця для %s: потрібно близько %d MiB, вільно %d MiB. Звільніть місце.",
  "plugin.openclash.desc": "Проксі-клієнт Clash",
  "plugin.passwall.desc": "Багатопротокольний проксі-клієнт",
  "plugin.passwall2.desc": "PassWall другого покоління",

@@ -208,6 +208,7 @@
  "plugin.installer_failed": "Az %s telepítő rendellenesen kilépett: %s",
  "plugin.nikki.desc": "Mihomo proxy kliens",
  "plugin.no_package": "Nincs %s csomag az %s architektúrához (csak x86_64 / aarch64)",
+ "plugin.no_space": "Nincs elég hely ehhez: %s, kb. %d MiB kell, csak %d MiB szabad. Szabadítson fel helyet.",
  "plugin.openclash.desc": "Clash proxy kliens",
  "plugin.passwall.desc": "Több protokollos proxy kliens",
  "plugin.passwall2.desc": "PassWall második generáció",

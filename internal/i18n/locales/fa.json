@@ -208,6 +208,7 @@
  "plugin.installer_failed": "نصب کننده %s به طور غیر عادی خارج شد: %s",
  "plugin.nikki.desc": "مشتری پروکسی Mihomo",
  "plugin.no_package": "بدون بسته %s برای معماری %s (فقط x86_64 / aarch64)",
+ "plugin.no_space": "فضای کافی برای نصب %s نیست: حدود %d MiB لازم است، فقط %d MiB آزاد است. فضا آزاد کنید.",
  "plugin.openclash.desc": "کلاینت پروکسی را درگیر کنید",
  "plugin.passwall.desc": "کلاینت پروکسی چند پروتکلی",
  "plugin.passwall2.desc": "PassWall نسل دوم",

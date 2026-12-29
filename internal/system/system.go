@@ -24,6 +24,8 @@ type System struct {
 	APK  string
 	OTA  string
 	Exec ExecFunc
+	// FreeBytes probes available bytes on a path; tests inject a stub.
+	FreeBytes func(path string) (uint64, error)
 	// Tr is set once language is detected; nil falls back to message keys.
 	Tr *i18n.Bundle
 }
@@ -37,11 +39,12 @@ func (s *System) T(key string, args ...any) string {
 
 func New() *System {
 	return &System{
-		Root: os.Getenv("ZW_ROOT"),
-		UCI:  envOr("ZW_UCI", "uci"),
-		APK:  envOr("ZW_APK", "apk"),
-		OTA:  envOr("ZW_OTA", "/usr/bin/ota"),
-		Exec: realExec,
+		Root:      os.Getenv("ZW_ROOT"),
+		UCI:       envOr("ZW_UCI", "uci"),
+		APK:       envOr("ZW_APK", "apk"),
+		OTA:       envOr("ZW_OTA", "/usr/bin/ota"),
+		Exec:      realExec,
+		FreeBytes: freeBytes,
 	}
 }
 

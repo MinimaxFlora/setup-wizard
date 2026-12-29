@@ -208,6 +208,7 @@
  "plugin.installer_failed": "D'fhág suiteálaí %s go neamhghnách: %s",
  "plugin.nikki.desc": "Mihomo cliant seachfhreastalaí",
  "plugin.no_package": "Gan pacáiste %s don ailtireacht %s (x86_64 / aarch64 amháin)",
+ "plugin.no_space": "Níl dóthain spáis do %s: teastaíonn thart ar %d MiB, níl ach %d MiB saor. Saor spás ar dtús.",
  "plugin.openclash.desc": "Clash cliant seachfhreastalaí",
  "plugin.passwall.desc": "Ilphrótacal seachfhreastalaí",
  "plugin.passwall2.desc": "PassWall dara glúin",

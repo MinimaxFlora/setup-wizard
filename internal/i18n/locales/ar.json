@@ -208,6 +208,7 @@
  "plugin.installer_failed": "تم الخروج من برنامج تثبيت %s بشكل غير طبيعي: %s",
  "plugin.nikki.desc": "عميل وكيل Mihomo",
  "plugin.no_package": "لا توجد حزمة %s للبنية %s (x86_64 / aarch64 فقط)",
+ "plugin.no_space": "مساحة غير كافية لتثبيت %s: يحتاج نحو %d MiB، المتاح %d MiB فقط. حرّر مساحة أولاً.",
  "plugin.openclash.desc": "عميل وكيل الصدام",
  "plugin.passwall.desc": "عميل وكيل متعدد البروتوكولات",
  "plugin.passwall2.desc": "PassWall الجيل الثاني",

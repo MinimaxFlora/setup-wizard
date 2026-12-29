@@ -60,5 +60,3 @@ jobs:
           echo "Makefile PKG_VERSION=$pkg_version code Version=$code_version"
           test "$pkg_version" = "$code_version"
 
-      - name: Shellcheck
-        run: shellcheck scripts/*.sh

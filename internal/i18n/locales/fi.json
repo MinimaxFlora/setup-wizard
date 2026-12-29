@@ -208,6 +208,7 @@
  "plugin.installer_failed": "%s-asennusohjelma poistui epänormaalisti: %s",
  "plugin.nikki.desc": "Mihomo-välityspalvelin",
  "plugin.no_package": "Ei %s-pakettia %s-arkkitehtuurille (vain x86_64 / aarch64)",
+ "plugin.no_space": "Ei tarpeeksi tilaa kohteelle %s: tarvitaan noin %d MiB, vapaana %d MiB. Vapauta tilaa.",
  "plugin.openclash.desc": "Clash-välityspalvelinohjelma",
  "plugin.passwall.desc": "Moniprotokolla-välityspalvelin",
  "plugin.passwall2.desc": "PassWall toinen sukupolvi",

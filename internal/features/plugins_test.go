@@ -111,3 +111,27 @@ func TestPluginMarketStoreAndQuickStart(t *testing.T) {
 		t.Error("QuickStart must support x86_64 and unknown arch probe")
 	}
 }
+
+// Small-flash devices must be refused before any download, with numbers.
+func TestCheckSpaceRefusesWhenOverlayTooSmall(t *testing.T) {
+	sys := &system.System{Root: t.TempDir(), FreeBytes: func(string) (uint64, error) { return 10 << 20, nil }}
+	svc := &Service{Sys: sys, Tr: i18n.New("en")}
+	p := Plugins[4] // PassWall2, largest estimate
+	if err := svc.checkSpace(p); err == nil || !strings.Contains(svc.Tr.Format(err), "168") {
+		t.Fatalf("expected no-space error with need, got %v", err)
+	}
+	sys.FreeBytes = func(string) (uint64, error) { return 1 << 30, nil }
+	if err := svc.checkSpace(p); err != nil {
+		t.Fatalf("enough space must pass: %v", err)
+	}
+	// Probe failure must not block installs on odd setups.
+	sys.FreeBytes = func(string) (uint64, error) { return 0, os.ErrNotExist }
+	if err := svc.checkSpace(p); err != nil {
+		t.Fatalf("probe failure must not block: %v", err)
+	}
+	for _, pl := range Plugins {
+		if pl.NeedMiB == 0 {
+			t.Errorf("plugin %s missing space estimate", pl.ID)
+		}
+	}
+}

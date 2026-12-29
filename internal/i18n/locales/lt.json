@@ -208,6 +208,7 @@
  "plugin.installer_failed": "%s diegimo programa išėjo nenormaliai: %s",
  "plugin.nikki.desc": "Mihomo tarpinis klientas",
  "plugin.no_package": "Nėra %s paketo, skirto architektūrai %s (tik x86_64 / aarch64)",
+ "plugin.no_space": "Nepakanka vietos %s: reikia apie %d MiB, laisva %d MiB. Atlaisvinkite vietos.",
  "plugin.openclash.desc": "Clash proxy klientas",
  "plugin.passwall.desc": "Kelių protokolų tarpinio serverio klientas",
  "plugin.passwall2.desc": "PassWall antroji karta",

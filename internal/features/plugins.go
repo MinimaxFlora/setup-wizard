@@ -29,6 +29,9 @@ type Plugin struct {
 	ArchSpecific bool
 	// ArchOnly restricts the plugin to one architecture (e.g. x86_64).
 	ArchOnly string
+	// NeedMiB estimates overlay space for download, unpack and install:
+	// roughly 3x the largest .run asset, floored at 8 MiB for feed deps.
+	NeedMiB uint64
 }
 
 // DisplayName translates only the uninstaller; other plugin names are brands.
@@ -67,14 +70,14 @@ func (p Plugin) AssetFor(arch string) (string, error) {
 
 // Plugins installs only checksum-verified .run packages; nothing closed-source is bundled.
 var Plugins = []Plugin{
-	{ID: "adguardhome", Name: "AdGuardHome", Desc: "plugin.adguardhome.desc", Asset: "luci-app-adguardhome.run"},
-	{ID: "openclash", Name: "OpenClash", Desc: "plugin.openclash.desc", Asset: "luci-app-openclash.run"},
-	{ID: "nikki", Name: "Nikki", Desc: "plugin.nikki.desc", Asset: "luci-app-nikki", ArchSpecific: true},
-	{ID: "passwall", Name: "PassWall", Desc: "plugin.passwall.desc", Asset: "luci-app-passwall", ArchSpecific: true},
-	{ID: "passwall2", Name: "PassWall2", Desc: "plugin.passwall2.desc", Asset: "luci-app-passwall2", ArchSpecific: true},
-	{ID: "uninstall", Name: "plugin.uninstall.name", Desc: "plugin.uninstall.desc", Asset: "luci-app-uninstall.run"},
-	{ID: "store", Name: "iStore", Desc: "plugin.store.desc", Asset: "luci-app-store.run"},
-	{ID: "quickstart", Name: "QuickStart", Desc: "plugin.quickstart.desc", Asset: "luci-app-quickstart-x86_64.run", ArchOnly: "x86_64"},
+	{ID: "adguardhome", Name: "AdGuardHome", Desc: "plugin.adguardhome.desc", Asset: "luci-app-adguardhome.run", NeedMiB: 8},
+	{ID: "openclash", Name: "OpenClash", Desc: "plugin.openclash.desc", Asset: "luci-app-openclash.run", NeedMiB: 25},
+	{ID: "nikki", Name: "Nikki", Desc: "plugin.nikki.desc", Asset: "luci-app-nikki", ArchSpecific: true, NeedMiB: 68},
+	{ID: "passwall", Name: "PassWall", Desc: "plugin.passwall.desc", Asset: "luci-app-passwall", ArchSpecific: true, NeedMiB: 148},
+	{ID: "passwall2", Name: "PassWall2", Desc: "plugin.passwall2.desc", Asset: "luci-app-passwall2", ArchSpecific: true, NeedMiB: 168},
+	{ID: "uninstall", Name: "plugin.uninstall.name", Desc: "plugin.uninstall.desc", Asset: "luci-app-uninstall.run", NeedMiB: 14},
+	{ID: "store", Name: "iStore", Desc: "plugin.store.desc", Asset: "luci-app-store.run", NeedMiB: 8},
+	{ID: "quickstart", Name: "QuickStart", Desc: "plugin.quickstart.desc", Asset: "luci-app-quickstart-x86_64.run", ArchOnly: "x86_64", NeedMiB: 41},
 }
 
 // PreparePlugin downloads and checksum-verifies a .run without executing it.
@@ -82,7 +85,30 @@ func (s *Service) PreparePlugin(ctx context.Context, p Plugin, src mirror.Source
 	return s.preparePlugin(ctx, p, src, nil)
 }
 
+// checkSpace refuses before any download when overlay cannot hold the
+// plugin; small-flash devices would otherwise fail mid-install.
+func (s *Service) checkSpace(p Plugin) error {
+	if p.NeedMiB == 0 || s.Sys.FreeBytes == nil {
+		return nil
+	}
+	path := s.Sys.Path("/overlay")
+	if _, err := os.Stat(path); err != nil {
+		path = s.Sys.Path("/")
+	}
+	free, err := s.Sys.FreeBytes(path)
+	if err != nil {
+		return nil // probe failure must not block installs on odd setups (extroot)
+	}
+	if free < p.NeedMiB<<20 {
+		return i18n.Errf("plugin.no_space", p.DisplayName(s.Tr), p.NeedMiB, free>>20)
+	}
+	return nil
+}
+
 func (s *Service) preparePlugin(ctx context.Context, p Plugin, src mirror.Source, log func(string)) (path string, cleanup func(), err error) {
+	if err := s.checkSpace(p); err != nil {
+		return "", nil, err
+	}
 	tmp, err := os.MkdirTemp("", "zw-plugin-*")
 	if err != nil {
 		return "", nil, err

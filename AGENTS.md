@@ -42,6 +42,8 @@ by the author). Read [docs/design.md](docs/design.md) and
 - `README.md` + `README.zh-CN.md` / `README.zh-TW.md` / `README.ja.md` /
   `README.ko.md` — five-language user docs; keep all five in sync, fully
   translated, no English fallback.
+- `tools/build-packages` — Go release packager (apk/ipk); the project
+  uses Go only, no shell scripts.
 - `docs/` — English design documentation.
 
 ## Hard rules
@@ -53,9 +55,8 @@ by the author). Read [docs/design.md](docs/design.md) and
   (`CGO_ENABLED=0 GOOS=linux GOARCH=amd64|arm64 go build -mod=vendor
   ./cmd/zerowrt`), vendor consistency (`go mod tidy && go mod vendor`
   produces no diff in `go.mod`/`go.sum`/`vendor`), version consistency
-  (`Makefile` `PKG_VERSION` equals the version in code), and
-  `shellcheck scripts/*.sh`. Keep `vendor/` in sync via
-  `go mod tidy && go mod vendor`.
+  (`Makefile` `PKG_VERSION` equals the version in code). Keep `vendor/`
+  in sync via `go mod tidy && go mod vendor`.
 - Comments: Clean Code style, one line, English, explaining **Why** not
   What; only for complex logic, compatibility quirks, risks, and decisions.
   Preserve license/security headers (including the EasySB attribution).

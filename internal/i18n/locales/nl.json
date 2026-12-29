@@ -208,6 +208,7 @@
  "plugin.installer_failed": "%s-installatieprogramma abnormaal afgesloten: %s",
  "plugin.nikki.desc": "Mihomo proxy-client",
  "plugin.no_package": "Geen %s-pakket voor architectuur %s (alleen x86_64 / aarch64)",
+ "plugin.no_space": "Onvoldoende ruimte voor %s: circa %d MiB nodig, slechts %d MiB vrij. Maak ruimte vrij.",
  "plugin.openclash.desc": "Clash-proxyclient",
  "plugin.passwall.desc": "Proxyclient met meerdere protocollen",
  "plugin.passwall2.desc": "PassWall tweede generatie",
