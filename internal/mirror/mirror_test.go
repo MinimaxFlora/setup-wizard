@@ -3,7 +3,7 @@ package mirror
 
 import (
 	"context"
-	"github.com/MinimaxFlora/setup-wizard/internal/i18n"
+	"github.com/MinimaxFlora/zerotools/internal/i18n"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -12,8 +12,8 @@ import (
 
 func TestWrap(t *testing.T) {
 	src := ByID("gh-proxy")
-	got := src.ReleaseAsset("MinimaxFlora/setup-wizard", "package", "luci-app-nikki.run")
-	want := "https://gh-proxy.com/https://github.com/MinimaxFlora/setup-wizard/releases/download/package/luci-app-nikki.run"
+	got := src.ReleaseAsset("MinimaxFlora/zerotools", "package", "luci-app-nikki.run")
+	want := "https://gh-proxy.com/https://github.com/MinimaxFlora/zerotools/releases/download/package/luci-app-nikki.run"
 	if got != want {
 		t.Fatalf("got %s want %s", got, want)
 	}
@@ -35,19 +35,19 @@ func TestWrap(t *testing.T) {
 
 func TestLatestTagViaRedirect(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Location", "https://github.com/MinimaxFlora/setup-wizard/releases/tag/v9.9.9")
+		w.Header().Set("Location", "https://github.com/MinimaxFlora/zerotools/releases/tag/v9.9.9")
 		w.WriteHeader(http.StatusFound)
 	}))
 	defer srv.Close()
 	src := Source{ID: "test", Name: "test", Prefix: srv.URL + "/"}
-	tag, err := src.LatestTag(context.Background(), "MinimaxFlora/setup-wizard", i18n.New("en"))
+	tag, err := src.LatestTag(context.Background(), "MinimaxFlora/zerotools", i18n.New("en"))
 	if err != nil || tag != "v9.9.9" {
 		t.Fatalf("tag = %q, %v", tag, err)
 	}
 }
 
 func TestParseSumsVersion(t *testing.T) {
-	tag, err := parseSumsVersion([]byte("abc  setup-wizard_1.0.0-r1_x86_64.apk\n"))
+	tag, err := parseSumsVersion([]byte("abc  zerotools_1.0.0-r1_x86_64.apk\n"))
 	if err != nil || tag != "v1.0.0" {
 		t.Fatalf("parseSumsVersion = %q, %v", tag, err)
 	}

@@ -9,8 +9,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/MinimaxFlora/setup-wizard/internal/domain"
-	"github.com/MinimaxFlora/setup-wizard/internal/system"
+	"github.com/MinimaxFlora/zerotools/internal/domain"
+	"github.com/MinimaxFlora/zerotools/internal/system"
 )
 
 // recorder is a fake host logging commands and answering uci show/get from fixtures.
@@ -104,6 +104,7 @@ func TestApplyDHCP(t *testing.T) {
 		"delete network.wan.password",
 		"delete network.lan.gateway",
 		"set dhcp.lan.dhcpv4=server",
+		"set dhcp.@dnsmasq[0].filter_aaaa=0",
 		"set firewall.@zone[1].masq=1",
 		"commit network",
 		"/etc/init.d/network reload",
@@ -159,6 +160,7 @@ func TestApplyBypass(t *testing.T) {
 		"set dhcp.lan.dhcpv4=disabled",
 		"set dhcp.lan.dhcpv6=disabled",
 		"set dhcp.lan.ra=disabled",
+		"set dhcp.@dnsmasq[0].filter_aaaa=1",
 		"set firewall.@zone[0].masq=1",
 	} {
 		if !rec.has(want) {
@@ -290,6 +292,7 @@ func TestRestoreDefaultNetworkWrites(t *testing.T) {
 		"set dhcp.lan.dhcpv4=server",
 		"set dhcp.lan.dhcpv6=server",
 		"set dhcp.lan.ra=server",
+		"set dhcp.@dnsmasq[0].filter_aaaa=0",
 		"set dhcp.lan.start=100",
 		"set dhcp.lan.limit=150",
 		"set dhcp.lan.leasetime=12h",
@@ -366,7 +369,7 @@ func TestDiagnosticsRedacted(t *testing.T) {
 	if strings.Contains(out, "should-never-appear") || rec.has("password") {
 		t.Errorf("diagnostics leaked or read a secret: %v", rec.calls)
 	}
-	data, err := os.ReadFile(filepath.Join(root, "tmp/zerowrt-diagnostics.txt"))
+	data, err := os.ReadFile(filepath.Join(root, "tmp/zerotools-diagnostics.txt"))
 	if err != nil || !strings.Contains(string(data), "诊断信息") {
 		t.Errorf("diagnostics file wrong: %v", err)
 	}
@@ -383,10 +386,68 @@ func TestToggleIPv6NeverRestartsNetwork(t *testing.T) {
 		if rec.has("/etc/init.d/network restart") {
 			t.Errorf("enable=%v: full network restart kills LAN/ttyd: %v", enable, rec.calls)
 		}
-		for _, want := range []string{"/etc/init.d/network reload", "/etc/init.d/odhcpd restart"} {
+		for _, want := range []string{"/etc/init.d/network reload", "/etc/init.d/odhcpd restart", "/etc/init.d/dnsmasq restart"} {
 			if !rec.has(want) {
 				t.Errorf("enable=%v: missing %q in %v", enable, want, rec.calls)
 			}
+		}
+	}
+}
+
+// TestToggleIPv6WriteSet pins all three LuCI locations the toggle must move together.
+func TestToggleIPv6WriteSet(t *testing.T) {
+	svc, rec, _ := testService(t)
+	rec.gets["network.wan.proto"] = "dhcp"
+	if _, err := svc.ToggleIPv6(context.Background(), false); err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{
+		"set network.wan.ipv6=0",
+		"set network.wan6.proto=none",
+		"delete network.lan.ip6assign",
+		"set dhcp.lan.dhcpv6=disabled",
+		"set dhcp.lan.ra=disabled",
+		"set dhcp.@dnsmasq[0].filter_aaaa=1",
+		"commit network",
+	} {
+		if !rec.has(want) {
+			t.Errorf("disable: missing %q in %v", want, rec.calls)
+		}
+	}
+
+	svc, rec, _ = testService(t)
+	rec.gets["network.wan.proto"] = "dhcp"
+	if _, err := svc.ToggleIPv6(context.Background(), true); err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{
+		"set network.wan.ipv6=1",
+		"set network.wan6.proto=dhcpv6",
+		"set network.wan6.device=@wan",
+		"set network.lan.ip6assign=60",
+		"set dhcp.lan.dhcpv6=server",
+		"set dhcp.lan.ra=server",
+		"set dhcp.@dnsmasq[0].filter_aaaa=0",
+	} {
+		if !rec.has(want) {
+			t.Errorf("enable: missing %q in %v", want, rec.calls)
+		}
+	}
+}
+
+// TestToggleIPv6Bypass pins that disable applies the full IPv6-off set while enable is refused.
+func TestToggleIPv6Bypass(t *testing.T) {
+	svc, rec, _ := testService(t)
+	rec.gets["network.wan.proto"] = "none"
+	if _, err := svc.ToggleIPv6(context.Background(), true); err == nil {
+		t.Fatal("enabling IPv6 in bypass mode must be refused")
+	}
+	if _, err := svc.ToggleIPv6(context.Background(), false); err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"delete network.lan.ip6assign", "set dhcp.lan.ra=disabled", "set dhcp.lan.dhcpv6=disabled", "set dhcp.@dnsmasq[0].filter_aaaa=1"} {
+		if !rec.has(want) {
+			t.Errorf("bypass disable: missing %q in %v", want, rec.calls)
 		}
 	}
 }

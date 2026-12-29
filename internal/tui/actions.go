@@ -9,12 +9,12 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
-	"github.com/MinimaxFlora/setup-wizard/internal/domain"
-	"github.com/MinimaxFlora/setup-wizard/internal/features"
-	"github.com/MinimaxFlora/setup-wizard/internal/i18n"
-	"github.com/MinimaxFlora/setup-wizard/internal/icons"
-	"github.com/MinimaxFlora/setup-wizard/internal/mirror"
-	"github.com/MinimaxFlora/setup-wizard/internal/theme"
+	"github.com/MinimaxFlora/zerotools/internal/domain"
+	"github.com/MinimaxFlora/zerotools/internal/features"
+	"github.com/MinimaxFlora/zerotools/internal/i18n"
+	"github.com/MinimaxFlora/zerotools/internal/icons"
+	"github.com/MinimaxFlora/zerotools/internal/mirror"
+	"github.com/MinimaxFlora/zerotools/internal/theme"
 )
 
 func (a *App) t(key string, args ...any) string { return a.tr.T(key, args...) }
@@ -27,16 +27,19 @@ func (a *App) basicMenu() *menu {
 		{icon: "Refresh", label: a.t("menu.self_update"), desc: a.t("basic.self_update.desc"), action: (*App).selfUpdateAction},
 		{icon: "Account", label: a.t("basic.reset_password"), action: (*App).resetPasswordAction},
 		{icon: "Refresh", label: a.t("basic.firmware"), action: (*App).firmwareAction},
-		{icon: "Download", label: a.t("basic.feeds"), desc: a.t("basic.feeds.desc"), action: func(a *App) tea.Cmd {
-			return a.startTask(a.t("basic.feeds"), func(ctx context.Context) (string, error) {
-				return a.svc.RestoreFeeds(ctx)
-			}, reportTask(a.t("basic.feeds")))
-		}},
+		{icon: "Download", label: a.t("basic.feeds"), desc: a.t("basic.feeds.desc"), submenu: (*App).feedsMenu},
 		{icon: "Info", label: a.t("basic.diagnostics"), desc: a.t("basic.diagnostics.desc"), action: func(a *App) tea.Cmd {
 			return a.startTask(a.t("basic.diagnostics.gen"), func(ctx context.Context) (string, error) {
 				return a.svc.Diagnostics(ctx)
 			}, reportTask(a.t("basic.diagnostics")))
 		}},
+		{icon: "Info", label: a.t("basic.logs"), desc: a.t("basic.logs.desc"), action: func(a *App) tea.Cmd {
+			return a.startStreamTask(a.t("basic.logs"), func(ctx context.Context, log func(string)) (string, error) {
+				return a.svc.CaptureLogs(ctx, log)
+			}, reportTask(a.t("basic.logs")))
+		}},
+		{icon: "Service", label: a.t("basic.ttyd"), desc: a.t("basic.ttyd.desc"), submenu: (*App).ttydMenu},
+		{icon: "OK", label: a.t("basic.cert"), desc: a.t("basic.cert.desc"), action: (*App).certAction},
 		{icon: "Trash", label: a.t("basic.factory"), desc: a.t("basic.factory.desc"), action: (*App).factoryResetAction},
 	}}
 }
@@ -181,12 +184,11 @@ func (a *App) networkMenu() *menu {
 		{icon: "Link", label: a.t("net.port_binding"), desc: a.t("net.port_binding.desc"), action: (*App).portBindingAction},
 		{icon: "Globe", label: a.t("net.guide"), desc: a.t("net.guide.desc"), action: (*App).networkGuideAction},
 		{icon: "Link", label: a.t("net.ipv6"), submenu: (*App).ipv6Menu},
-		{icon: "OK", label: a.t("net.connectivity"), action: func(a *App) tea.Cmd {
-			return a.startTask(a.t("net.connectivity"), func(ctx context.Context) (string, error) {
-				return a.svc.Connectivity(ctx)
-			}, reportTask(a.t("net.connectivity")))
+		{icon: "OK", label: a.t("net.diagnostics"), desc: a.t("net.diagnostics.desc"), action: func(a *App) tea.Cmd {
+			return a.startStreamTask(a.t("net.diagnostics"), func(ctx context.Context, log func(string)) (string, error) {
+				return a.svc.NetworkDiagnostics(ctx, log)
+			}, reportTask(a.t("net.diagnostics")))
 		}},
-		{icon: "Speed", label: a.t("net.speedtest"), action: (*App).speedtestAction},
 		{icon: "Trash", label: a.t("net.restore_default"),
 			desc: "LAN 10.0.0.1/24 · WAN DHCP", action: (*App).restoreDefaultAction},
 	}}
@@ -240,7 +242,11 @@ func (a *App) bindingMenu() *menu {
 		if r.name == b.wan {
 			role = "wan"
 		}
-		label := fmt.Sprintf("%s  [%s]", r.name, a.t("port.role_"+role))
+		lanBox, wanBox := "[x]", "[ ]"
+		if role == "wan" {
+			lanBox, wanBox = "[ ]", "[x]"
+		}
+		label := fmt.Sprintf("%s  %s %s  %s %s", r.name, lanBox, a.t("port.role_lan"), wanBox, a.t("port.role_wan"))
 		if b.orig[r.name] != role {
 			label += " *"
 		}
@@ -621,14 +627,73 @@ func (a *App) bypassSuggestion() (gateway, lanIP string) {
 	return gateway, lanIP
 }
 
-// A missing plugin gets an in-frame explanation, never a bare error.
-func (a *App) speedtestAction() tea.Cmd {
-	if !a.svc.SpeedtestInstalled(context.Background()) {
-		a.report = &reportModel{title: a.t("net.speedtest"), body: a.t("speed.not_installed")}
-		return nil
+func (a *App) feedsMenu() *menu {
+	current := a.svc.CurrentFeedMirror()
+	items := []item{}
+	for _, m := range features.FeedMirrors {
+		mirror := m
+		label := a.t("feeds.mirror." + mirror.ID)
+		if mirror.ID == current {
+			label += " " + a.t("common.current")
+		}
+		items = append(items, item{icon: "Download", label: label, desc: mirror.Host, action: func(a *App) tea.Cmd {
+			return a.startTask(a.t("feeds.switching"), func(ctx context.Context) (string, error) {
+				return a.svc.SwitchFeedMirror(ctx, mirror.ID)
+			}, reportTask(a.t("basic.feeds")))
+		}})
 	}
-	return a.startStreamTask(a.t("net.speedtest.doing"),
-		func(ctx context.Context, log func(string)) (string, error) {
-			return a.svc.Speedtest(ctx, log)
-		}, reportTask(a.t("net.speedtest")))
+	items = append(items, item{icon: "Refresh", label: a.t("feeds.restore_plugin"), desc: a.t("basic.feeds.desc"), action: func(a *App) tea.Cmd {
+		return a.startTask(a.t("feeds.restore_plugin"), func(ctx context.Context) (string, error) {
+			return a.svc.RestoreFeeds(ctx)
+		}, reportTask(a.t("basic.feeds")))
+	}})
+	return &menu{title: a.t("basic.feeds"), items: items}
+}
+
+func (a *App) ttydMenu() *menu {
+	port, iface, enabled := a.svc.TTYDStatus(context.Background())
+	state := a.t("ttyd.state_off")
+	if enabled {
+		state = a.t("ttyd.state_on")
+	}
+	return &menu{title: a.t("basic.ttyd"), items: []item{
+		{icon: "Info", label: a.t("ttyd.status", state, port, iface)},
+		{icon: "Enabled", label: a.t("ttyd.enable"), action: func(a *App) tea.Cmd {
+			return a.ttydForm(true)
+		}},
+		{icon: "Disabled", label: a.t("ttyd.disable"), action: func(a *App) tea.Cmd {
+			p, _, _ := a.svc.TTYDStatus(context.Background())
+			return a.startTask(a.t("basic.ttyd"), func(ctx context.Context) (string, error) {
+				return a.svc.SetTTYD(ctx, p, false)
+			}, reportTask(a.t("basic.ttyd")))
+		}},
+	}}
+}
+
+func (a *App) ttydForm(enable bool) tea.Cmd {
+	port, _, _ := a.svc.TTYDStatus(context.Background())
+	return a.openForm(&formModel{
+		title:  a.t("basic.ttyd"),
+		fields: []field{{label: a.t("ttyd.port"), value: port}},
+		submit: func(a *App, v []string) (tea.Cmd, error) {
+			return a.startTask(a.t("basic.ttyd"), func(ctx context.Context) (string, error) {
+				return a.svc.SetTTYD(ctx, v[0], enable)
+			}, reportTask(a.t("basic.ttyd"))), nil
+		},
+	})
+}
+
+func (a *App) certAction() tea.Cmd {
+	return a.openForm(&formModel{
+		title:  a.t("basic.cert"),
+		fields: []field{{label: a.t("cert.confirm"), confirm: true}},
+		submit: func(a *App, v []string) (tea.Cmd, error) {
+			if v[0] != "yes" {
+				return nil, nil
+			}
+			return a.startTask(a.t("basic.cert"), func(ctx context.Context) (string, error) {
+				return a.svc.ImportCertZip(ctx)
+			}, reportTask(a.t("basic.cert"))), nil
+		},
+	})
 }

@@ -10,7 +10,7 @@ import (
 
 	"charm.land/lipgloss/v2"
 
-	"github.com/MinimaxFlora/setup-wizard/internal/theme"
+	"github.com/MinimaxFlora/zerotools/internal/theme"
 )
 
 // Kind is the semantic tone of a value: how much attention it deserves.

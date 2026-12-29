@@ -7,7 +7,7 @@ import (
 	"os"
 	"os/exec"
 
-	"github.com/MinimaxFlora/setup-wizard/internal/i18n"
+	"github.com/MinimaxFlora/zerotools/internal/i18n"
 )
 
 // ResetPassword passes the password via stdin so it never appears in argv.

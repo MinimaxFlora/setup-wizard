@@ -7,7 +7,7 @@ import (
 
 	"charm.land/lipgloss/v2"
 
-	"github.com/MinimaxFlora/setup-wizard/internal/theme"
+	"github.com/MinimaxFlora/zerotools/internal/theme"
 )
 
 // Cell carries its tone so the table need not know what columns mean.

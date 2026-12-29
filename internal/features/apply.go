@@ -5,7 +5,7 @@ import (
 	"context"
 	"strings"
 
-	"github.com/MinimaxFlora/setup-wizard/internal/i18n"
+	"github.com/MinimaxFlora/zerotools/internal/i18n"
 )
 
 var configFiles = []string{"network", "dhcp", "firewall"}

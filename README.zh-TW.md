@@ -1,8 +1,8 @@
-# setup-wizard
+# zerotools
 
 [English](README.md) | [简体中文](README.zh-CN.md) | **繁體中文** | [日本語](README.ja.md) | [한국어](README.ko.md)
 
-[![QC](https://github.com/MinimaxFlora/setup-wizard/actions/workflows/qc.yml/badge.svg)](https://github.com/MinimaxFlora/setup-wizard/actions/workflows/qc.yml)
+[![QC](https://github.com/MinimaxFlora/zerotools/actions/workflows/qc.yml/badge.svg)](https://github.com/MinimaxFlora/zerotools/actions/workflows/qc.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
 ZeroWrt 終端機設定精靈：一個互動式全螢幕 TUI，用於 ZeroWrt 路由器的
@@ -22,7 +22,7 @@ EasySB 的 UI 元件與樣式。
   加全部 43 種 LuCI 語言（以各語言自稱名顯示），切換立即重新整理並
   持久化；預設跟隨 `uci luci.main.lang`。
 - **加速來源選擇**、**腳本更新**——見下文。
-- **診斷資訊**——產生去敏報告到 `/tmp/zerowrt-diagnostics.txt`。
+- **診斷資訊**——產生去敏報告到 `/tmp/zerotools-diagnostics.txt`。
 
 - **重設 Root 密碼**——輸入兩次，輸入過程不回顯。
 - **恢復原廠設定**——兩次確認後執行 `firstboot -y` 並重新啟動；LAN 位址
@@ -53,9 +53,8 @@ EasySB 的 UI 元件與樣式。
   此時用戶端的閘道與 DNS 需指向旁路由 IP——在用戶端上設定，或由主
   路由器 DHCP 下發。若改為保留本機 DHCP 服務，它會把本機下發為用戶端的
   閘道與 DNS，此時必須關閉主路由器 DHCP，防止兩邊衝突。
-- **IPv6 開關**——`wan6` DHCPv6 與 LAN 的 RA/DHCPv6 服務，一鍵開啟或關閉。
-- **連通性檢查**——閘道、外網 IP、DNS 與 HTTPS。
-- **網路測速**——存在 `luci-app-netspeedtest` 的 Ookla 測速程式時使用它測速。
+- **IPv6 開關**——`wan6` DHCPv6、LAN 前綴分配長度（`ip6assign`）、RA/DHCPv6 服務與 DNS 的 AAAA 過濾，一鍵聯動開啟或關閉。
+- **網路診斷**——閘道、外網 IP、DNS 與 HTTPS。
 
 所有設定**立即生效**，沒有任何回復計時。正確性靠寫前把關：參數、網段、
 網路埠全部校驗完整，彙總確認頁寫清將改成什麼、用哪個位址重連；寫入
@@ -89,22 +88,22 @@ Esc 可取消並終止安裝程序。
 `gh-proxy.com`、`git.yylx.win`、`gh.acmsz.top`、`gh.jjj.gv.uy`、
 `g.blfrp.cn`、`github.chenc.dev`、`g.z321.cc.cd`、`xsadwsd.kdns.fr`、
 `777.z321.cc.cd`。清單源自 OpenClash 自帶 CDN 清單，並經實測。選擇透過
-`uci` 持久化到 `/etc/config/zerowrt`，應用於插件下載與腳本更新；無論
+`uci` 持久化到 `/etc/config/zerotools`，應用於插件下載與腳本更新；無論
 選哪個來源，SHA-256 校驗都不變。
 
 ### 腳本更新（在基本設定裡）
 
 檢查本倉庫最新的 GitHub 發布，經所選加速來源下載對應架構的新版二進位
-（`zerowrt-x86_64` 或 `zerowrt-arm64`），用對應的 `.sha256` 檔案校驗
+（`zerotools-x86_64` 或 `zerotools-arm64`），用對應的 `.sha256` 檔案校驗
 （強制校驗，校驗檔缺失或不相符即中止更新），舊版保留為
-`zerowrt.bak`，並以原子方式取代。
+`apk`，並以原子方式取代。
 
 ### 外觀
 
 四套皮膚——`jade`（預設）、`aurora`、`ember`、`graphite`，圖示集
 `symbols` 與 `ascii` 兩套，在外觀選單裡切換。深淺色預設跟隨終端機，
 用底部提示的 `d` 鍵切換（外觀選單裡沒有深淺項，避免重複）。皮膚、
-深淺、圖示與語言選擇會持久化到 `zerowrt` UCI 設定。
+深淺、圖示與語言選擇會持久化到 `zerotools` UCI 設定。
 
 ## 系統需求
 
@@ -116,22 +115,21 @@ Esc 可取消並終止安裝程序。
 ## 安裝
 
 作為 OpenWrt 套件安裝（推薦）：把本倉庫加入建置樹，在 `menuconfig`
-中選擇 **Utilities → setup-wizard**，或直接編譯：
+中選擇 **Utilities → zerotools**，或直接編譯：
 
 ```sh
-git clone https://github.com/MinimaxFlora/setup-wizard.git package/setup-wizard
-make package/setup-wizard/compile V=s
+git clone https://github.com/MinimaxFlora/zerotools.git package/zerotools
+make package/zerotools/compile V=s
 ```
 
 套件安裝 `/usr/bin/zerowrt` 及 `/usr/bin/ZeroWrt` 符號連結。
 
-也可以從最新發布手動安裝（`aarch64` 裝置改為下載 `zerowrt-arm64` 並
+也可以從最新發布手動安裝（`aarch64` 裝置改為下載 `zerotools-arm64` 並
 安裝該檔案）：
 
 ```sh
-curl -fLO https://github.com/MinimaxFlora/setup-wizard/releases/latest/download/zerowrt-x86_64
-install -m 0755 zerowrt-x86_64 /usr/bin/zerowrt
-ln -sf zerowrt /usr/bin/ZeroWrt
+curl -fLO https://github.com/MinimaxFlora/zerotools/releases/latest/download/zerotools_1.0.0-r1_x86_64.apk
+apk add --allow-untrusted zerotools_1.0.0-r1_x86_64.apk
 ```
 
 ## 使用方式
@@ -174,8 +172,8 @@ gofmt -l cmd internal
 go vet ./...
 staticcheck ./...
 go test -race ./...
-CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -mod=vendor -trimpath -o /tmp/zerowrt-x86_64 ./cmd/zerowrt
-CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -mod=vendor -trimpath -o /tmp/zerowrt-arm64 ./cmd/zerowrt
+CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -mod=vendor -trimpath -o /tmp/zerotools-x86_64 ./cmd/zerowrt
+CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -mod=vendor -trimpath -o /tmp/zerotools-arm64 ./cmd/zerowrt
 go mod tidy && go mod vendor && git diff --exit-code -- go.mod go.sum vendor
 shellcheck scripts/*.sh
 ```

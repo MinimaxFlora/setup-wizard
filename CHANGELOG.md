@@ -23,13 +23,16 @@ new version tags. Entries below record the full v1.0.0 feature set.
   allowed, single port LAN-only), and a change summary before applying.
   The network guide no longer asks about ports; it runs on the bound
   WAN port and says so.
-- **Speed test** (network settings) uses the Netspeed Test plugin
-  (`luci-app-netspeedtest`, Ookla CLI): without it an in-frame notice
-  explains and points to the plugin market (now carrying Netspeed
-  Test `.run` packages per architecture) or package.tatalvpai.vip;
-  with it the test streams in-frame and reports download/upload/
-  latency. Installing Advanced uninstall now also moves it from its
-  own top-level LuCI menu into Services.
+- **Network diagnostics** (network settings) streams WAN mode, gateway,
+  internet, DNS, HTTPS and IPv6 checks in-frame with fix hints;
+  **Capture logs** saves redacted system/network logs to
+  `/tmp/zerotools-logs.txt`. **Package feeds** switches the apk OpenWrt
+  mirror (official/SJTU/USTC/TUNA/Aliyun, `apk update` verified with
+  rollback) alongside plugin-feed restore. **ttyd terminal** toggles
+  the service/port; **HTTPS certificate** imports a cert+key ZIP from
+  `/tmp/cert.zip` (pair-validated, previous pair backed up). Installing
+  Advanced uninstall now also moves it from its own top-level LuCI
+  menu into Services.
 - **Plugin installs stay inside the TUI frame:** download progress,
   SHA-256 verification and `.run`/`apk` output stream into a scrolling
   log viewport, Esc cancels and kills the installer, and the
@@ -44,7 +47,7 @@ new version tags. Entries below record the full v1.0.0 feature set.
   screens, tasks run off the UI goroutine, rendering never executes
   commands.
 - Network guide (DHCP / PPPoE / side-router), standalone LAN/WAN port
-  binding, IPv6 toggle, connectivity check and speed test.
+  binding, IPv6 toggle and network diagnostics.
 - Every setting validates before the first write and applies immediately;
   there is no rollback timer. A messed-up network configuration is
   recovered with **Restore default network configuration**, which returns
@@ -57,6 +60,6 @@ new version tags. Entries below record the full v1.0.0 feature set.
   list) for plugin downloads and self-update; checksum verification is
   mandatory on every route.
 - Self-update from the latest release with mandatory SHA-256 and a
-  `zerowrt.bak` backup of the previous binary.
+  `apk` backup of the previous binary.
 - Diagnostics entry generating a redacted report at
-  `/tmp/zerowrt-diagnostics.txt` for problem feedback.
+  `/tmp/zerotools-diagnostics.txt` for problem feedback.

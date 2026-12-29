@@ -1,8 +1,8 @@
-# setup-wizard
+# zerotools
 
 [English](README.md) | [简体中文](README.zh-CN.md) | [繁體中文](README.zh-TW.md) | **日本語** | [한국어](README.ko.md)
 
-[![QC](https://github.com/MinimaxFlora/setup-wizard/actions/workflows/qc.yml/badge.svg)](https://github.com/MinimaxFlora/setup-wizard/actions/workflows/qc.yml)
+[![QC](https://github.com/MinimaxFlora/zerotools/actions/workflows/qc.yml/badge.svg)](https://github.com/MinimaxFlora/zerotools/actions/workflows/qc.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
 ZeroWrt ターミナル設定ウィザード：ZeroWrt ルーターの初回設定を行う、
@@ -24,7 +24,7 @@ ZeroWrt ターミナル設定ウィザード：ZeroWrt ルーターの初回設�
   （自動）」と LuCI の全 43 言語（自称名表示）。切り替えは即時反映
   され保存されます。既定では `uci luci.main.lang` に従います。
 - **加速ソース選択**、**スクリプト更新**——後述。
-- **診断情報**——マスク済みレポートを `/tmp/zerowrt-diagnostics.txt` に生成。
+- **診断情報**——マスク済みレポートを `/tmp/zerotools-diagnostics.txt` に生成。
 
 - **root パスワードのリセット** — 2 回入力し、入力内容は表示されません。
 - **工場出荷時リセット** — 2 回確認したうえで `firstboot -y` を実行して
@@ -63,11 +63,9 @@ ZeroWrt ターミナル設定ウィザード：ZeroWrt ルーターの初回設�
   代わりにこの機器自身の DHCP サービスを残す場合、それはこの機器を
   クライアントのゲートウェイと DNS として配布します。その際は競合を避ける
   ため、メインルーターの DHCP を無効化しなければなりません。
-- **IPv6 のオン／オフ** — `wan6` の DHCPv6 と LAN の RA/DHCPv6 サーバーを
-  まとめて切り替えます。
-- **接続確認** — ゲートウェイ、外部 IP、DNS、HTTPS を確認します。
-- **速度テスト** — `luci-app-netspeedtest` の Ookla バイナリがあれば
-  それを使います。
+- **IPv6 のオン／オフ** — `wan6` の DHCPv6、LAN のプレフィックス割当長
+  （`ip6assign`）、RA/DHCPv6 サーバー、DNS の AAAA フィルターをまとめて切り替えます。
+- **ネットワーク診断** — ゲートウェイ、外部 IP、DNS、HTTPS を確認します。
 
 すべての設定は**即座に反映**され、ロールバックタイマーはありません。
 正しさは書き込み前に保証されます。パラメータ、サブネット、ポートを
@@ -109,16 +107,16 @@ GitHub ダウンロードの経路を選べます：GitHub への直接接続、
 `gh.jjj.gv.uy`、`g.blfrp.cn`、`github.chenc.dev`、`g.z321.cc.cd`、
 `xsadwsd.kdns.fr`、`777.z321.cc.cd`。このリストは OpenClash 同梱の CDN
 リスト由来で、各項目は実際のダウンロードで検証済みです。選択は `uci` 経由で
-`/etc/config/zerowrt` に永続化され、プラグインのダウンロードとスクリプト
+`/etc/config/zerotools` に永続化され、プラグインのダウンロードとスクリプト
 更新に適用されます。どのソースを選んでも SHA-256 検証は変わりません。
 
 ### スクリプト更新（基本設定内）
 
 このリポジトリの最新 GitHub リリースを確認し、選択した加速ソース経由で
-アーキテクチャに合った新しいバイナリ（`zerowrt-x86_64` または
-`zerowrt-arm64`）をダウンロードして、対応する `.sha256` ファイルで
+アーキテクチャに合った新しいバイナリ（`zerotools-x86_64` または
+`zerotools-arm64`）をダウンロードして、対応する `.sha256` ファイルで
 検証します（必須——チェックサムがない場合や不一致の場合は更新を中止）。
-旧バージョンは `zerowrt.bak` として残り、バイナリはアトミックに
+旧バージョンは `apk` として残り、バイナリはアトミックに
 置き換えられます。
 
 ### 外観
@@ -127,7 +125,7 @@ GitHub ダウンロードの経路を選べます：GitHub への直接接続、
 アイコンセット `symbols` / `ascii` を外観メニューで切り替えます。
 ダーク／ライトはターミナル追従が既定で、フッターの `d` キーで切り替え
 ます（外観メニューに重複項目はありません）。スキン・明暗・アイコン・
-言語の選択は `zerowrt` UCI 設定に保存されます。
+言語の選択は `zerotools` UCI 設定に保存されます。
 
 ## 動作要件
 
@@ -139,25 +137,24 @@ GitHub ダウンロードの経路を選べます：GitHub への直接接続、
 ## インストール
 
 OpenWrt パッケージとしてインストールする方法（推奨）：このリポジトリを
-ビルドツリーに追加し、`menuconfig` で **Utilities → setup-wizard** を選ぶか、
+ビルドツリーに追加し、`menuconfig` で **Utilities → zerotools** を選ぶか、
 直接ビルドします。
 
 ```sh
-git clone https://github.com/MinimaxFlora/setup-wizard.git package/setup-wizard
-make package/setup-wizard/compile V=s
+git clone https://github.com/MinimaxFlora/zerotools.git package/zerotools
+make package/zerotools/compile V=s
 ```
 
 パッケージは `/usr/bin/zerowrt` と `/usr/bin/ZeroWrt` シンボリックリンクを
 インストールします。
 
 最新リリースから手動でインストールすることもできます（`aarch64` の場合は
-代わりに `zerowrt-arm64` をダウンロードしてそのファイルをインストール
+代わりに `zerotools-arm64` をダウンロードしてそのファイルをインストール
 してください）。
 
 ```sh
-curl -fLO https://github.com/MinimaxFlora/setup-wizard/releases/latest/download/zerowrt-x86_64
-install -m 0755 zerowrt-x86_64 /usr/bin/zerowrt
-ln -sf zerowrt /usr/bin/ZeroWrt
+curl -fLO https://github.com/MinimaxFlora/zerotools/releases/latest/download/zerotools_1.0.0-r1_x86_64.apk
+apk add --allow-untrusted zerotools_1.0.0-r1_x86_64.apk
 ```
 
 ## 使い方
@@ -203,8 +200,8 @@ gofmt -l cmd internal
 go vet ./...
 staticcheck ./...
 go test -race ./...
-CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -mod=vendor -trimpath -o /tmp/zerowrt-x86_64 ./cmd/zerowrt
-CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -mod=vendor -trimpath -o /tmp/zerowrt-arm64 ./cmd/zerowrt
+CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -mod=vendor -trimpath -o /tmp/zerotools-x86_64 ./cmd/zerowrt
+CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -mod=vendor -trimpath -o /tmp/zerotools-arm64 ./cmd/zerowrt
 go mod tidy && go mod vendor && git diff --exit-code -- go.mod go.sum vendor
 shellcheck scripts/*.sh
 ```

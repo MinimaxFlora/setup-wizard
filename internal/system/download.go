@@ -12,7 +12,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/MinimaxFlora/setup-wizard/internal/i18n"
+	"github.com/MinimaxFlora/zerotools/internal/i18n"
 )
 
 var httpClient = &http.Client{Timeout: 10 * time.Minute}
@@ -62,7 +62,7 @@ func downloadOnce(ctx context.Context, url, tmp string, progress func(done, tota
 	if err != nil {
 		return offset, err
 	}
-	req.Header.Set("User-Agent", "setup-wizard/"+Version)
+	req.Header.Set("User-Agent", "zerotools/"+Version)
 	if offset > 0 {
 		req.Header.Set("Range", "bytes="+strconv.FormatInt(offset, 10)+"-")
 	}
@@ -114,6 +114,28 @@ func SHA256File(file string) (string, error) {
 		return "", err
 	}
 	return hex.EncodeToString(h.Sum(nil)), nil
+}
+
+// VerifySHA256Sums checks file against its named line in a sha256sums file.
+func VerifySHA256Sums(file, sumsFile, asset string) error {
+	b, err := os.ReadFile(sumsFile)
+	if err != nil {
+		return err
+	}
+	for _, line := range strings.Split(string(b), "\n") {
+		fields := strings.Fields(line)
+		if len(fields) >= 2 && strings.TrimPrefix(fields[1], "*") == asset {
+			got, err := SHA256File(file)
+			if err != nil {
+				return err
+			}
+			if !strings.EqualFold(got, fields[0]) {
+				return i18n.Errf("download.checksum_mismatch")
+			}
+			return nil
+		}
+	}
+	return i18n.Errf("download.empty_checksum")
 }
 
 // VerifySHA256 checks file against the first field of a sha256sum file.

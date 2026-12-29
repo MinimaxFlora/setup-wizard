@@ -1,8 +1,8 @@
-# setup-wizard
+# zerotools
 
 [English](README.md) | **简体中文** | [繁體中文](README.zh-TW.md) | [日本語](README.ja.md) | [한국어](README.ko.md)
 
-[![QC](https://github.com/MinimaxFlora/setup-wizard/actions/workflows/qc.yml/badge.svg)](https://github.com/MinimaxFlora/setup-wizard/actions/workflows/qc.yml)
+[![QC](https://github.com/MinimaxFlora/zerotools/actions/workflows/qc.yml/badge.svg)](https://github.com/MinimaxFlora/zerotools/actions/workflows/qc.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
 ZeroWrt 终端设置向导：一个交互式全屏 TUI，用于 ZeroWrt 路由器的首次
@@ -22,7 +22,7 @@ ZeroWrt 终端设置向导：一个交互式全屏 TUI，用于 ZeroWrt 路由�
   加全部 43 种 LuCI 语言（以各语言自称名显示），切换立即刷新并持久化；
   默认跟随 `uci luci.main.lang`。
 - **加速源选择**、**脚本更新**——见下文。
-- **诊断信息**——生成脱敏报告到 `/tmp/zerowrt-diagnostics.txt`。
+- **诊断信息**——生成脱敏报告到 `/tmp/zerotools-diagnostics.txt`。
 
 - **重置 Root 密码**——输入两次，输入过程不回显。
 - **恢复出厂设置**——两次确认后执行 `firstboot -y` 并重启；LAN 地址恢复
@@ -52,9 +52,11 @@ ZeroWrt 终端设置向导：一个交互式全屏 TUI，用于 ZeroWrt 路由�
   此时客户端的网关与 DNS 需指向旁路由 IP——在客户端上设置，或由主路由
   DHCP 下发。若改为保留本机 DHCP 服务，它会把本机下发为客户端的网关与
   DNS，此时必须关闭主路由 DHCP，防止两边冲突。
-- **IPv6 开关**——`wan6` DHCPv6 与 LAN 的 RA/DHCPv6 服务，一键开启或关闭。
-- **连通性检测**——网关、外网 IP、DNS 与 HTTPS。
-- **网络测速**——存在 `luci-app-netspeedtest` 的 Ookla 测速程序时使用它测速。
+- **IPv6 开关**——`wan6` DHCPv6、LAN 前缀分配长度（`ip6assign`）、RA/DHCPv6 服务与 DNS 的 AAAA 过滤，一键联动开启或关闭。
+- **网络诊断**——WAN 模式、网关、外网、DNS、HTTPS 与 IPv6 状态，框内输出并给修复建议。
+- **软件源配置**——切换 apk 官方源镜像（官方/上交/中科大/清华/阿里，`apk update` 验证、失败自动恢复），或恢复 ZeroWrt 插件源。
+- **抓取日志**——脱敏的系统/网络日志保存到 `/tmp/zerotools-logs.txt` 供反馈。
+- **ttyd 终端**——开关与端口；**HTTPS 证书**——从 `/tmp/cert.zip` 导入证书+私钥给 LuCI（校验配对、备份原证书）。
 
 所有设置**立即生效**，没有任何回滚计时。正确性靠写前把关：参数、网段、
 网口全部校验完整，汇总确认页写清将改成什么、用哪个地址重连；写入中途
@@ -88,22 +90,22 @@ WAN 至多一个、可全 LAN、单口只能 LAN）并汇总确认。网络向�
 `gh-proxy.com`、`git.yylx.win`、`gh.acmsz.top`、`gh.jjj.gv.uy`、
 `g.blfrp.cn`、`github.chenc.dev`、`g.z321.cc.cd`、`xsadwsd.kdns.fr`、
 `777.z321.cc.cd`。列表源自 OpenClash 自带 CDN 清单，并经实测。选择通过
-`uci` 持久化到 `/etc/config/zerowrt`，应用于插件下载与脚本更新；无论
+`uci` 持久化到 `/etc/config/zerotools`，应用于插件下载与脚本更新；无论
 选哪个源，SHA-256 校验都不变。
 
 ### 脚本更新（在基本设置里）
 
 检测本仓库最新的 GitHub 发布，经所选加速源下载对应架构的新版二进制
-（`zerowrt-x86_64` 或 `zerowrt-arm64`），用对应的 `.sha256` 文件校验
+（`zerotools-x86_64` 或 `zerotools-arm64`），用对应的 `.sha256` 文件校验
 （强制校验，校验文件缺失或不匹配即中止更新），旧版保留为
-`zerowrt.bak`，并原子替换。
+`apk`，并原子替换。
 
 ### 外观
 
 四套皮肤——`jade`（默认）、`aurora`、`ember`、`graphite`，图标集
 `symbols` 与 `ascii` 两套，在外观菜单里切换。深浅色默认跟随终端，
 用底部提示里的 `d` 键切换（外观菜单里没有深浅项，避免重复）。皮肤、
-深浅、图标与语言选择会持久化到 `zerowrt` UCI 配置。
+深浅、图标与语言选择会持久化到 `zerotools` UCI 配置。
 
 ## 环境要求
 
@@ -115,22 +117,21 @@ WAN 至多一个、可全 LAN、单口只能 LAN）并汇总确认。网络向�
 ## 安装
 
 作为 OpenWrt 软件包安装（推荐）：把本仓库加入构建树，在 `menuconfig`
-中选择 **Utilities → setup-wizard**，或直接编译：
+中选择 **Utilities → zerotools**，或直接编译：
 
 ```sh
-git clone https://github.com/MinimaxFlora/setup-wizard.git package/setup-wizard
-make package/setup-wizard/compile V=s
+git clone https://github.com/MinimaxFlora/zerotools.git package/zerotools
+make package/zerotools/compile V=s
 ```
 
 软件包安装 `/usr/bin/zerowrt` 及 `/usr/bin/ZeroWrt` 软链接。
 
-也可以从最新发布手动安装（`aarch64` 设备改为下载 `zerowrt-arm64` 并
+也可以从最新发布手动安装（`aarch64` 设备改为下载 `zerotools-arm64` 并
 安装该文件）：
 
 ```sh
-curl -fLO https://github.com/MinimaxFlora/setup-wizard/releases/latest/download/zerowrt-x86_64
-install -m 0755 zerowrt-x86_64 /usr/bin/zerowrt
-ln -sf zerowrt /usr/bin/ZeroWrt
+curl -fLO https://github.com/MinimaxFlora/zerotools/releases/latest/download/zerotools_1.0.0-r1_x86_64.apk
+apk add --allow-untrusted zerotools_1.0.0-r1_x86_64.apk
 ```
 
 ## 使用
@@ -163,7 +164,7 @@ NO_COLOR=1 zerowrt   # 禁用颜色
 > [!WARNING]
 > 应用 LAN、网口或 WAN 修改会中断当前连接并立即生效，没有自动回滚。
 > 请先看清汇总确认页，再用它显示的 LAN 地址重连；改错了用
-> **恢复默认网络配置**（LAN `10.0.0.1`）恢复。
+> **一键恢复默认设置（恢复原状）**（LAN `10.0.0.1`）恢复。
 
 ## 开发
 
@@ -172,8 +173,8 @@ gofmt -l cmd internal
 go vet ./...
 staticcheck ./...
 go test -race ./...
-CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -mod=vendor -trimpath -o /tmp/zerowrt-x86_64 ./cmd/zerowrt
-CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -mod=vendor -trimpath -o /tmp/zerowrt-arm64 ./cmd/zerowrt
+CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -mod=vendor -trimpath -o /tmp/zerotools-x86_64 ./cmd/zerowrt
+CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -mod=vendor -trimpath -o /tmp/zerotools-arm64 ./cmd/zerowrt
 go mod tidy && go mod vendor && git diff --exit-code -- go.mod go.sum vendor
 shellcheck scripts/*.sh
 ```

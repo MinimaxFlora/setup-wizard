@@ -32,8 +32,8 @@ jobs:
           CGO_ENABLED: "0"
         run: |
           mkdir -p dist
-          GOOS=linux GOARCH=amd64 go build -mod=vendor -trimpath -ldflags="-s -w" -o dist/zerowrt-x86_64 ./cmd/zerowrt
-          GOOS=linux GOARCH=arm64 go build -mod=vendor -trimpath -ldflags="-s -w" -o dist/zerowrt-arm64 ./cmd/zerowrt
+          GOOS=linux GOARCH=amd64 go build -mod=vendor -trimpath -ldflags="-s -w" -o dist/zerotools-x86_64 ./cmd/zerowrt
+          GOOS=linux GOARCH=arm64 go build -mod=vendor -trimpath -ldflags="-s -w" -o dist/zerotools-arm64 ./cmd/zerowrt
 
       - name: Build apk and ipk packages
         run: |
@@ -51,10 +51,7 @@ jobs:
       - name: Checksums
         working-directory: dist
         run: |
-          sha256sum zerowrt-x86_64 > zerowrt-x86_64.sha256
-          sha256sum zerowrt-arm64 > zerowrt-arm64.sha256
-          sha256sum zerowrt-x86_64 zerowrt-arm64 \
-            setup-wizard_*.apk setup-wizard_*.ipk > sha256sums
+          sha256sum zerotools_*.apk zerotools_*.ipk > sha256sums
           cat sha256sums
 
       - name: Publish release
@@ -64,22 +61,14 @@ jobs:
           # Single v1.0.0 release: re-runs overwrite assets instead of failing.
           if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
             gh release upload "$GITHUB_REF_NAME" --clobber \
-              dist/zerowrt-x86_64 \
-              dist/zerowrt-x86_64.sha256 \
-              dist/zerowrt-arm64 \
-              dist/zerowrt-arm64.sha256 \
-              dist/setup-wizard_*.apk \
-              dist/setup-wizard_*.ipk \
+              dist/zerotools_*.apk \
+              dist/zerotools_*.ipk \
               dist/sha256sums
           else
             gh release create "$GITHUB_REF_NAME" \
-              --title "setup-wizard $GITHUB_REF_NAME" \
+              --title "zerotools $GITHUB_REF_NAME" \
               --generate-notes \
-              dist/zerowrt-x86_64 \
-              dist/zerowrt-x86_64.sha256 \
-              dist/zerowrt-arm64 \
-              dist/zerowrt-arm64.sha256 \
-              dist/setup-wizard_*.apk \
-              dist/setup-wizard_*.ipk \
+              dist/zerotools_*.apk \
+              dist/zerotools_*.ipk \
               dist/sha256sums
           fi

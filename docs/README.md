@@ -1,7 +1,7 @@
 # Documentation
 
 English design documentation for the ZeroWrt terminal setup wizard
-(`setup-wizard`). User-facing documentation lives in the five-language
+(`zerotools`). User-facing documentation lives in the five-language
 READMEs at the repository root, starting with [../README.md](../README.md).
 
 ## Contents

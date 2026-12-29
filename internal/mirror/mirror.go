@@ -13,7 +13,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/MinimaxFlora/setup-wizard/internal/i18n"
+	"github.com/MinimaxFlora/zerotools/internal/i18n"
 )
 
 // Source is one download route; Prefix is prepended to the github.com URL, empty means direct.
@@ -175,7 +175,7 @@ func (s Source) latestViaRedirect(ctx context.Context, repo string) (string, err
 	return tag, nil
 }
 
-var sumsVersion = regexp.MustCompile(`setup-wizard_([0-9]+\.[0-9]+\.[0-9]+)-`)
+var sumsVersion = regexp.MustCompile(`zerotools_([0-9]+\.[0-9]+\.[0-9]+)-`)
 
 func (s Source) latestViaSums(ctx context.Context, repo string) (string, error) {
 	target := s.Wrap(fmt.Sprintf("https://github.com/%s/releases/latest/download/sha256sums", repo))

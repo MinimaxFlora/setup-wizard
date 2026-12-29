@@ -1,4 +1,4 @@
-module github.com/MinimaxFlora/setup-wizard
+module github.com/MinimaxFlora/zerotools
 
 go 1.27.5
 

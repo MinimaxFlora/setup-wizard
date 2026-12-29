@@ -1,13 +1,13 @@
-# setup-wizard
+# zerotools
 
 **English** | [简体中文](README.zh-CN.md) | [繁體中文](README.zh-TW.md) | [日本語](README.ja.md) | [한국어](README.ko.md)
 
-[![QC](https://github.com/MinimaxFlora/setup-wizard/actions/workflows/qc.yml/badge.svg)](https://github.com/MinimaxFlora/setup-wizard/actions/workflows/qc.yml)
+[![QC](https://github.com/MinimaxFlora/zerotools/actions/workflows/qc.yml/badge.svg)](https://github.com/MinimaxFlora/zerotools/actions/workflows/qc.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
 The ZeroWrt terminal setup wizard: an interactive, full-screen TUI for
 first-run configuration of a ZeroWrt router, without opening LuCI. Run
-`zerowrt` (or `ZeroWrt`) in a terminal and configure the basics, the
+`zerowrt` (or `ZeroWrt`, or just `z`) in a terminal and configure the basics, the
 network, plugins, and appearance — every configuration change goes
 through `uci`. Version 1.0.0 uses the UI components and styling of
 EasySB, a project by the same author (MinimaxFlora), and speaks all 43
@@ -25,7 +25,7 @@ The main menu has four entries, in setup order: **Network settings**,
   re-renders immediately and persists. By default the wizard follows
   `uci luci.main.lang`.
 - **Acceleration source** and **Wizard update** — see below.
-- **Diagnostics** — redacted report at `/tmp/zerowrt-diagnostics.txt`.
+- **Diagnostics** — redacted report at `/tmp/zerotools-diagnostics.txt`.
 
 - **Reset root password** — entered twice, never echoed.
 - **Factory reset** — double confirmation, then `firstboot -y` and reboot;
@@ -64,10 +64,17 @@ The main menu has four entries, in setup order: **Network settings**,
   this device's own DHCP service, it hands clients this device as gateway
   and DNS, and the main router's DHCP must be switched off to avoid
   conflicts.
-- **IPv6 toggle** — `wan6` DHCPv6 plus LAN RA/DHCPv6 server, on or off.
-- **Connectivity check** — gateway, external IP, DNS, and HTTPS.
-- **Speed test** — uses the Ookla binary from `luci-app-netspeedtest` when
-  present.
+- **IPv6 toggle** — `wan6` DHCPv6, LAN prefix assignment (`ip6assign`), RA/DHCPv6 server, and the DNS AAAA filter, on or off together.
+- **Network diagnostics** — WAN mode, gateway, internet, DNS, HTTPS and
+  IPv6 state with fix hints, streamed in-frame.
+- **Package feeds** — switch the apk OpenWrt mirror (official/SJTU/USTC/
+  TUNA/Aliyun, verified with `apk update`, rolled back on failure) or
+  restore the ZeroWrt plugin feeds.
+- **Capture logs** — redacted system/network logs saved to
+  `/tmp/zerotools-logs.txt` for feedback.
+- **ttyd terminal** — enable/disable and port; **HTTPS certificate** —
+  import a cert+key ZIP from `/tmp/cert.zip` for LuCI (pair-validated,
+  previous pair backed up).
 
 Everything applies **immediately** — there is no rollback timer on any
 setting. Correctness is enforced before anything is written: parameters,
@@ -111,18 +118,17 @@ acceleration sources — `gh-proxy.com`, `git.yylx.win`, `gh.acmsz.top`,
 `gh.jjj.gv.uy`, `g.blfrp.cn`, `github.chenc.dev`, `g.z321.cc.cd`,
 `xsadwsd.kdns.fr`, and `777.z321.cc.cd`. The list comes from OpenClash's
 bundled CDN list and each entry was verified against a real download. The
-choice is persisted through `uci` in `/etc/config/zerowrt` and applies to
+choice is persisted through `uci` in `/etc/config/zerotools` and applies to
 plugin downloads and script updates; SHA-256 verification is unchanged
 whichever source you pick.
 
 ### Wizard update (in Basic settings)
 
-Checks this repository's latest GitHub release, downloads the new binary
-for your architecture (`zerowrt-x86_64` or `zerowrt-arm64`) through the
-selected acceleration source, and verifies it against the matching
-`.sha256` file (mandatory — the update aborts on mismatch or a missing
-checksum). The old version is kept as `zerowrt.bak`, and the binary is
-replaced atomically.
+Checks this repository's latest GitHub release, downloads the apk package
+for your architecture (`x86_64`, `aarch64_generic` or
+`aarch64_cortex-a53`) through the selected acceleration source, verifies
+it against `sha256sums` (mandatory — the update aborts on mismatch), and
+installs it with `apk add`; a failed install keeps the previous version.
 
 ### Appearance
 
@@ -131,7 +137,7 @@ two icon sets, `symbols` and `ascii`, switched from the Appearance
 menu. Dark/light follows the terminal by default and flips with the
 `d` key shown in the footer hints (it is deliberately not a menu
 item). Skin, dark/light, icon and language choices persist in the
-`zerowrt` UCI config.
+`zerotools` UCI config.
 
 ## Requirements
 
@@ -143,23 +149,22 @@ item). Skin, dark/light, icon and language choices persist in the
 ## Installation
 
 As an OpenWrt package (recommended), add this repository to your build tree
-and select **Utilities → setup-wizard** in `menuconfig`, or build it
+and select **Utilities → zerotools** in `menuconfig`, or build it
 directly:
 
 ```sh
-git clone https://github.com/MinimaxFlora/setup-wizard.git package/setup-wizard
-make package/setup-wizard/compile V=s
+git clone https://github.com/MinimaxFlora/zerotools.git package/zerotools
+make package/zerotools/compile V=s
 ```
 
-The package installs `/usr/bin/zerowrt` and a `/usr/bin/ZeroWrt` symlink.
+The package installs `/usr/bin/zerowrt` plus `ZeroWrt` and `z` symlinks.
 
-Alternatively, install the binary from the latest release by hand (on
-`aarch64`, download `zerowrt-arm64` instead and install that file):
+Alternatively, download the apk for your architecture from the latest
+release and install it with `apk add --allow-untrusted`:
 
 ```sh
-curl -fLO https://github.com/MinimaxFlora/setup-wizard/releases/latest/download/zerowrt-x86_64
-install -m 0755 zerowrt-x86_64 /usr/bin/zerowrt
-ln -sf zerowrt /usr/bin/ZeroWrt
+curl -fLO https://github.com/MinimaxFlora/zerotools/releases/latest/download/zerotools_1.0.0-r1_x86_64.apk
+apk add --allow-untrusted zerotools_1.0.0-r1_x86_64.apk
 ```
 
 ## Usage
@@ -205,8 +210,8 @@ gofmt -l cmd internal
 go vet ./...
 staticcheck ./...
 go test -race ./...
-CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -mod=vendor -trimpath -o /tmp/zerowrt-x86_64 ./cmd/zerowrt
-CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -mod=vendor -trimpath -o /tmp/zerowrt-arm64 ./cmd/zerowrt
+CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -mod=vendor -trimpath -o /tmp/zerotools-x86_64 ./cmd/zerowrt
+CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -mod=vendor -trimpath -o /tmp/zerotools-arm64 ./cmd/zerowrt
 go mod tidy && go mod vendor && git diff --exit-code -- go.mod go.sum vendor
 shellcheck scripts/*.sh
 ```

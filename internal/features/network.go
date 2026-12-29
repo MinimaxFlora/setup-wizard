@@ -5,9 +5,9 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/MinimaxFlora/setup-wizard/internal/domain"
-	"github.com/MinimaxFlora/setup-wizard/internal/i18n"
-	"github.com/MinimaxFlora/setup-wizard/internal/system"
+	"github.com/MinimaxFlora/zerotools/internal/domain"
+	"github.com/MinimaxFlora/zerotools/internal/i18n"
+	"github.com/MinimaxFlora/zerotools/internal/system"
 )
 
 // tx sticks the first write error and skips later writes so callers can revert cleanly.
@@ -114,6 +114,7 @@ func (s *Service) applyMainRouter(t *tx, p domain.NetworkPlan, lanZone, wanZone 
 	t.set("dhcp.lan.dhcpv4", "server")
 	t.set("dhcp.lan.dhcpv6", "server")
 	t.set("dhcp.lan.ra", "server")
+	t.set("dhcp.@dnsmasq[0].filter_aaaa", "0")
 	t.del("dhcp.lan.ndp")
 	start, limit := domain.DHCPPool(p.Prefix)
 	t.set("dhcp.lan.start", fmt.Sprint(start))
@@ -177,6 +178,8 @@ func (s *Service) applyBypass(t *tx, p domain.NetworkPlan, lanZone string) {
 	t.set("dhcp.lan.dhcpv6", "disabled")
 	t.set("dhcp.lan.ra", "disabled")
 	t.set("dhcp.lan.ndp", "disabled")
+	// Side-router IPv6 is off as a set; leaving bypass via guide/restore clears the filter.
+	t.set("dhcp.@dnsmasq[0].filter_aaaa", "1")
 
 	// Masq sits on the outgoing zone; one-arm bypass traffic leaves via LAN.
 	masq := "0"
@@ -189,7 +192,8 @@ func (s *Service) applyBypass(t *tx, p domain.NetworkPlan, lanZone string) {
 // ToggleIPv6 refuses enabling in bypass mode: a side router must not advertise itself.
 func (s *Service) ToggleIPv6(ctx context.Context, enable bool) (string, error) {
 	sys := s.Sys
-	if enable && sys.WANProto(ctx) == "none" {
+	bypass := sys.WANProto(ctx) == "none"
+	if enable && bypass {
 		return "", i18n.Errf("ipv6.bypass_refused")
 	}
 	t := &tx{svc: s, ctx: ctx}
@@ -197,13 +201,18 @@ func (s *Service) ToggleIPv6(ctx context.Context, enable bool) (string, error) {
 		t.set("network.wan.ipv6", "1")
 		t.set("network.wan6.proto", "dhcpv6")
 		t.set("network.wan6.device", "@wan")
+		t.set("network.lan.ip6assign", "60")
 		t.set("dhcp.lan.dhcpv6", "server")
 		t.set("dhcp.lan.ra", "server")
+		t.set("dhcp.@dnsmasq[0].filter_aaaa", "0")
 	} else {
 		t.set("network.wan.ipv6", "0")
 		t.set("network.wan6.proto", "none")
+		// LuCI's disabled ip6assign is the empty value, i.e. no option at all.
+		t.del("network.lan.ip6assign")
 		t.set("dhcp.lan.dhcpv6", "disabled")
 		t.set("dhcp.lan.ra", "disabled")
+		t.set("dhcp.@dnsmasq[0].filter_aaaa", "1")
 	}
 	if t.err != nil {
 		sys.UCIRevert(ctx, "network", "dhcp")
@@ -218,6 +227,10 @@ func (s *Service) ToggleIPv6(ctx context.Context, enable bool) (string, error) {
 		return "", err
 	}
 	if _, err := sys.Run(ctx, sys.Path("/etc/init.d/odhcpd"), "restart"); err != nil {
+		return "", err
+	}
+	// filter_aaaa is baked into the generated dnsmasq config; dnsmasq holds no LAN address, so restarting it is safe.
+	if _, err := sys.Run(ctx, sys.Path("/etc/init.d/dnsmasq"), "restart"); err != nil {
 		return "", err
 	}
 	if enable {

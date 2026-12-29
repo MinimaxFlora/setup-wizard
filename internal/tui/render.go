@@ -6,10 +6,10 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/MinimaxFlora/setup-wizard/internal/mirror"
-	"github.com/MinimaxFlora/setup-wizard/internal/system"
-	"github.com/MinimaxFlora/setup-wizard/internal/theme"
-	"github.com/MinimaxFlora/setup-wizard/internal/ui"
+	"github.com/MinimaxFlora/zerotools/internal/mirror"
+	"github.com/MinimaxFlora/zerotools/internal/system"
+	"github.com/MinimaxFlora/zerotools/internal/theme"
+	"github.com/MinimaxFlora/zerotools/internal/ui"
 )
 
 // Rendering reads only the snapshot; it never probes the host.

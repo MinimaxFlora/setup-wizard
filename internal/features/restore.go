@@ -6,9 +6,9 @@ import (
 	"fmt"
 	"regexp"
 
-	"github.com/MinimaxFlora/setup-wizard/internal/domain"
-	"github.com/MinimaxFlora/setup-wizard/internal/i18n"
-	"github.com/MinimaxFlora/setup-wizard/internal/system"
+	"github.com/MinimaxFlora/zerotools/internal/domain"
+	"github.com/MinimaxFlora/zerotools/internal/i18n"
+	"github.com/MinimaxFlora/zerotools/internal/system"
 )
 
 // DefaultWANPort prefers wan/sfp-wan/eth1, else the second port; "" means single-port all-LAN.
@@ -146,6 +146,7 @@ func (s *Service) writeOfficialDefault(t *tx, bridge, lanZone, wanZone, defaults
 	t.set("dhcp.lan.dhcpv4", "server")
 	t.set("dhcp.lan.dhcpv6", "server")
 	t.set("dhcp.lan.ra", "server")
+	t.set("dhcp.@dnsmasq[0].filter_aaaa", "0")
 	t.del("dhcp.lan.ndp")
 	t.del("dhcp.lan.dhcp_option")
 	start, limit := domain.DHCPPool(d.Prefix)

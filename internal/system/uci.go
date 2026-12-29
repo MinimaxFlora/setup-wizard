@@ -6,7 +6,7 @@ import (
 	"regexp"
 	"strings"
 
-	"github.com/MinimaxFlora/setup-wizard/internal/i18n"
+	"github.com/MinimaxFlora/zerotools/internal/i18n"
 )
 
 // UCI access goes through the uci CLI, never direct config edits, matching LuCI delta/commit semantics.
@@ -103,7 +103,7 @@ func ForwardingExists(show string) bool {
 }
 
 func (s *System) MirrorID(ctx context.Context) string {
-	return s.UCIGet(ctx, "zerowrt.settings.mirror")
+	return s.UCIGet(ctx, "zerotools.settings.mirror")
 }
 
 func (s *System) SetMirrorID(ctx context.Context, id string) error {

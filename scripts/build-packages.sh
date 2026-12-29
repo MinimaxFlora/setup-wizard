@@ -7,26 +7,27 @@ OUT=dist/packages
 mkdir -p "$OUT"
 
 # goarch:openwrt-arch pairs; aarch64_generic covers rockchip targets.
-for pair in amd64:x86_64 arm64:aarch64_generic; do
+for pair in amd64:x86_64 arm64:aarch64_generic arm64:aarch64_cortex-a53; do
 	goarch=${pair%%:*}
 	arch=${pair##*:}
-	bin="dist/zerowrt-x86_64"
-	[ "$goarch" = arm64 ] && bin=dist/zerowrt-arm64
+	bin="dist/zerotools-x86_64"
+	[ "$goarch" = arm64 ] && bin=dist/zerotools-arm64
 	root=$(mktemp -d)
 	mkdir -p "$root/usr/bin"
 	install -m 0755 "$bin" "$root/usr/bin/zerowrt"
 	ln -s zerowrt "$root/usr/bin/ZeroWrt"
+	ln -s zerowrt "$root/usr/bin/z"
 
-	apk_file="$OUT/setup-wizard_${VERSION}-r${RELEASE}_${arch}.apk"
+	apk_file="$OUT/zerotools_${VERSION}-r${RELEASE}_${arch}.apk"
 	if command -v apk >/dev/null 2>&1; then
 		apk mkpkg \
-			--info "name:setup-wizard" \
+			--info "name:zerotools" \
 			--info "version:${VERSION}-r${RELEASE}" \
 			--info "arch:${arch}" \
 			--info "description:ZeroWrt terminal setup wizard" \
 			--info "license:MIT" \
 			--info "maintainer:MinimaxFlora <MinimaxFlora@users.noreply.github.com>" \
-			--info "url:https://github.com/MinimaxFlora/setup-wizard" \
+			--info "url:https://github.com/MinimaxFlora/zerotools" \
 			--info "depends:ca-bundle" \
 			--files "$root" \
 			--output "$apk_file"
@@ -34,13 +35,13 @@ for pair in amd64:x86_64 arm64:aarch64_generic; do
 		# apk mkpkg needs apk-tools v3; Alpine edge ships it.
 		docker run --rm -v "$PWD:/work" -v "$root:/rootfs:ro" -w /work alpine:edge \
 			apk mkpkg \
-			--info "name:setup-wizard" \
+			--info "name:zerotools" \
 			--info "version:${VERSION}-r${RELEASE}" \
 			--info "arch:${arch}" \
 			--info "description:ZeroWrt terminal setup wizard" \
 			--info "license:MIT" \
 			--info "maintainer:MinimaxFlora <MinimaxFlora@users.noreply.github.com>" \
-			--info "url:https://github.com/MinimaxFlora/setup-wizard" \
+			--info "url:https://github.com/MinimaxFlora/zerotools" \
 			--info "depends:ca-bundle" \
 			--files /rootfs \
 			--output "$apk_file"
@@ -48,7 +49,7 @@ for pair in amd64:x86_64 arm64:aarch64_generic; do
 
 	ctl=$(mktemp -d)
 	cat >"$ctl/control" <<EOF
-Package: setup-wizard
+Package: zerotools
 Version: ${VERSION}-r${RELEASE}
 Architecture: ${arch}
 Maintainer: MinimaxFlora <MinimaxFlora@users.noreply.github.com>
@@ -56,7 +57,7 @@ Section: utils
 Depends: ca-bundle
 Description: ZeroWrt terminal setup wizard
 EOF
-	ipk_file="$OUT/setup-wizard_${VERSION}-r${RELEASE}_${arch}.ipk"
+	ipk_file="$OUT/zerotools_${VERSION}-r${RELEASE}_${arch}.ipk"
 	work=$(mktemp -d)
 	printf '2.0\n' >"$work/debian-binary"
 	tar -czf "$work/control.tar.gz" -C "$ctl" ./control

@@ -23,8 +23,14 @@ func TestArchTag(t *testing.T) {
 	if _, err := ArchTag("mipsel_24kc"); err == nil {
 		t.Fatal("ArchTag(mips) should fail")
 	}
-	if asset, err := SelfUpdateAsset("aarch64_generic"); err != nil || asset != "zerowrt-arm64" {
-		t.Fatalf("asset = %q, %v", asset, err)
+	for raw, want := range map[string]string{
+		"x86_64":             "zerotools_1.0.0-r1_x86_64.apk",
+		"aarch64_generic":    "zerotools_1.0.0-r1_aarch64_generic.apk",
+		"aarch64_cortex-a53": "zerotools_1.0.0-r1_aarch64_cortex-a53.apk",
+	} {
+		if asset, err := SelfUpdateAsset(raw, "1.0.0"); err != nil || asset != want {
+			t.Errorf("SelfUpdateAsset(%q) = %q, %v; want %q", raw, asset, err, want)
+		}
 	}
 }
 
@@ -104,7 +110,7 @@ func TestVerifySHA256(t *testing.T) {
 	}
 }
 
-// TestSaveSettingsCreatesConfigFile: first-run save must create /etc/config/zerowrt, then write through uci.
+// TestSaveSettingsCreatesConfigFile: first-run save must create /etc/config/zerotools, then write through uci.
 func TestSaveSettingsCreatesConfigFile(t *testing.T) {
 	root := t.TempDir()
 	sys := New()
@@ -123,13 +129,13 @@ func TestSaveSettingsCreatesConfigFile(t *testing.T) {
 	if err := sys.SetMirrorID(context.Background(), "gh-proxy"); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := os.Stat(filepath.Join(root, "etc/config/zerowrt")); err != nil {
+	if _, err := os.Stat(filepath.Join(root, "etc/config/zerotools")); err != nil {
 		t.Fatalf("config file not created: %v", err)
 	}
 	joined := strings.Join(calls, "\n")
 	for _, want := range []string{
-		"uci set zerowrt.settings=settings",
-		"uci set zerowrt.settings.mirror=gh-proxy",
+		"uci set zerotools.settings=settings",
+		"uci set zerotools.settings.mirror=gh-proxy",
 		"uci commit zerowrt",
 	} {
 		if !strings.Contains(joined, want) {

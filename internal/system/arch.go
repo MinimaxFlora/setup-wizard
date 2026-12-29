@@ -7,7 +7,7 @@ import (
 	"runtime"
 	"strings"
 
-	"github.com/MinimaxFlora/setup-wizard/internal/i18n"
+	"github.com/MinimaxFlora/zerotools/internal/i18n"
 )
 
 func (s *System) ArchRaw(ctx context.Context) string {
@@ -40,15 +40,20 @@ func ArchTag(raw string) (string, error) {
 	}
 }
 
-func SelfUpdateAsset(raw string) (string, error) {
-	tag, err := ArchTag(raw)
-	if err != nil {
-		return "", err
+// SelfUpdateAsset names the release apk for an arch; a53 devices get their own package.
+func SelfUpdateAsset(raw, version string) (string, error) {
+	arch := ""
+	switch {
+	case raw == "x86_64" || raw == "amd64":
+		arch = "x86_64"
+	case strings.Contains(raw, "cortex-a53"):
+		arch = "aarch64_cortex-a53"
+	case strings.HasPrefix(raw, "aarch64") || raw == "arm64":
+		arch = "aarch64_generic"
+	default:
+		return "", i18n.Errf("arch.unsupported", raw)
 	}
-	if tag == "x64" {
-		return "zerowrt-x86_64", nil
-	}
-	return "zerowrt-arm64", nil
+	return "zerotools_" + version + "-r1_" + arch + ".apk", nil
 }
 
 func (s *System) releaseField(key string) string {

@@ -17,7 +17,7 @@ Please **do not open a public issue** for a security problem.
 
 Report it privately through GitHub's private vulnerability reporting:
 **Security → Report a vulnerability** on this repository
-(<https://github.com/MinimaxFlora/setup-wizard/security/advisories/new>).
+(<https://github.com/MinimaxFlora/zerotools/security/advisories/new>).
 
 Include as much of the following as you can:
 

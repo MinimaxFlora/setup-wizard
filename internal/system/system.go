@@ -5,14 +5,14 @@ package system
 import (
 	"context"
 
-	"github.com/MinimaxFlora/setup-wizard/internal/i18n"
+	"github.com/MinimaxFlora/zerotools/internal/i18n"
 	"os"
 	"path/filepath"
 )
 
 const (
 	Version = "1.0.0"
-	Repo    = "MinimaxFlora/setup-wizard"
+	Repo    = "MinimaxFlora/zerotools"
 )
 
 // ExecFunc runs one command; tests inject a recorder instead of real exec.

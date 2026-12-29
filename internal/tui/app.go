@@ -11,13 +11,13 @@ import (
 	"charm.land/bubbles/v2/spinner"
 	tea "charm.land/bubbletea/v2"
 
-	"github.com/MinimaxFlora/setup-wizard/internal/domain"
-	"github.com/MinimaxFlora/setup-wizard/internal/features"
-	"github.com/MinimaxFlora/setup-wizard/internal/i18n"
-	"github.com/MinimaxFlora/setup-wizard/internal/icons"
-	"github.com/MinimaxFlora/setup-wizard/internal/mirror"
-	"github.com/MinimaxFlora/setup-wizard/internal/system"
-	"github.com/MinimaxFlora/setup-wizard/internal/theme"
+	"github.com/MinimaxFlora/zerotools/internal/domain"
+	"github.com/MinimaxFlora/zerotools/internal/features"
+	"github.com/MinimaxFlora/zerotools/internal/i18n"
+	"github.com/MinimaxFlora/zerotools/internal/icons"
+	"github.com/MinimaxFlora/zerotools/internal/mirror"
+	"github.com/MinimaxFlora/zerotools/internal/system"
+	"github.com/MinimaxFlora/zerotools/internal/theme"
 )
 
 type statusMsg system.Status

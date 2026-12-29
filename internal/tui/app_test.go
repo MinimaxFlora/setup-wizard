@@ -13,9 +13,9 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
 
-	"github.com/MinimaxFlora/setup-wizard/internal/features"
-	"github.com/MinimaxFlora/setup-wizard/internal/system"
-	"github.com/MinimaxFlora/setup-wizard/internal/theme"
+	"github.com/MinimaxFlora/zerotools/internal/features"
+	"github.com/MinimaxFlora/zerotools/internal/system"
+	"github.com/MinimaxFlora/zerotools/internal/theme"
 )
 
 var ansi = regexp.MustCompile("\x1b\\[[0-9;]*m")
@@ -110,7 +110,7 @@ func TestNetworkMenuHasNoKeepOrRestoreLastItem(t *testing.T) {
 	for _, it := range m.items {
 		found[it.label] = true
 	}
-	for _, want := range []string{"网络向导", "网口绑定", "恢复默认网络配置"} {
+	for _, want := range []string{"网络向导", "网口绑定", "一键恢复默认设置（恢复原状）"} {
 		if !found[want] {
 			t.Errorf("network menu missing %q", want)
 		}
@@ -225,7 +225,7 @@ func TestPortBindingToggle(t *testing.T) {
 		t.Fatalf("wan=%q want eth1", a.binding.wan)
 	}
 	frame := ansi.ReplaceAllString(a.Snapshot(100, 36), "")
-	if !strings.Contains(frame, "eth0  [LAN]") || !strings.Contains(frame, "eth1  [WAN]") {
+	if !strings.Contains(frame, "eth0  [x] LAN  [ ] WAN") || !strings.Contains(frame, "eth1  [ ] LAN  [x] WAN") {
 		t.Fatalf("binding frame wrong:\n%s", frame)
 	}
 	a.togglePort("eth1")

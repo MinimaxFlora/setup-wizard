@@ -4,11 +4,12 @@ Instructions for AI agents working in this repository.
 
 ## What this project is
 
-`setup-wizard` is the ZeroWrt terminal setup wizard: a Go program
-(`cmd/zerowrt`, installed as `/usr/bin/zerowrt` plus a `ZeroWrt` symlink)
+`zerotools` is the ZeroWrt terminal setup wizard: a Go program
+(`cmd/zerowrt`, installed as `/usr/bin/zerowrt` plus `ZeroWrt` and `z` symlinks)
 packaged by an OpenWrt `Makefile`. The root menu is network settings,
 plugin market, basic settings (language first, then acceleration source,
-self-update, password, firmware, feeds, diagnostics, factory reset), and
+self-update, password, firmware, package feeds, diagnostics, log capture,
+ttyd, HTTPS certificate, factory reset), and
 appearance; configuration changes go through `uci`. The UI components and styling
 are adapted from EasySB, the same author's project (attribution headers in
 the adapted files; both projects are the maintainer MinimaxFlora's own and
@@ -75,8 +76,8 @@ by the author). Read [docs/design.md](docs/design.md) and
 - Preserve these invariants unless the task explicitly changes them:
   LAN addresses in CIDR list form (`add_list network.lan.ipaddr=<ip>/<prefix>`);
   PPPoE writes an explicit `wan6` on `@wan`; feed restore stays idempotent
-  and keeps upstream lines; self-update requires a matching SHA-256 and
-  keeps `zerowrt.bak`; plugin `.run` installers run only after SHA-256
+  and keeps upstream lines; self-update installs the arch-matched release apk only after
+  SHA-256 verification against `sha256sums`; plugin `.run` installers run only after SHA-256
   verification, whichever acceleration source served them.
 - Never record or commit secrets (passwords, tokens, subscription URLs),
   including in tests, docs, and commit messages; secrets must not appear

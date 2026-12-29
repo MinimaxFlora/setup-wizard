@@ -136,7 +136,7 @@ the invariants users rely on. [AGENTS.md](../AGENTS.md) is the short form;
   release with a `.sha256` beside every `.run`. Updating a plugin means
   repackaging its `.run`, regenerating the checksum, and replacing both
   assets; the wizard's checksum enforcement is never relaxed.
-- **Licensing is settled:** setup-wizard is MIT; the EasySB UI components
+- **Licensing is settled:** zerotools is MIT; the EasySB UI components
   are the same author's (MinimaxFlora) own work, authorized for use here
   under MIT. Do not reopen this as an open question.
 - **Real-hardware checklist before re-releasing v1.0.0:** mode switching

@@ -9,9 +9,9 @@ invariants users rely on.
 ## Overview
 
 The wizard is a Go program (`cmd/zerowrt`, full-screen Bubble Tea TUI),
-packaged by the OpenWrt `Makefile` in this repository as `setup-wizard`
+packaged by the OpenWrt `Makefile` in this repository as `zerotools`
 (dependencies `ca-bundle`; build deps `golang1.27/host`, vendored modules).
-The package installs it as `/usr/bin/zerowrt` with a `/usr/bin/ZeroWrt`
+The package installs it as `/usr/bin/zerowrt` with `/usr/bin/ZeroWrt` and `/usr/bin/z`
 symlink, so both spellings start the same program. The current version is
 1.0.0; fixes and features are published by overwriting the v1.0.0
 release assets rather than stacking new tags (see
@@ -82,7 +82,7 @@ icon sets: `symbols` (default) and `ascii` for terminals without the
 glyphs. The Appearance menu switches skin and icons live; dark/light
 is deliberately not a menu item — `d` flips it from any menu (shown in
 the footer hints, after `q`), and the
-choices persist in the `zerowrt` UCI config alongside the acceleration
+choices persist in the `zerotools` UCI config alongside the acceleration
 source. Icon detection treats xterm-family terminals (including LuCI
 ttyd) as Symbols; `NO_COLOR` disables colour only and never downgrades
 glyphs, and the ASCII fallback uses punctuation symbols, never letters.
@@ -120,14 +120,13 @@ With no arguments the wizard is interactive. Non-interactive subcommands:
 
 | Command | Behavior |
 | --- | --- |
-| `version` / `--version` / `-v` | Print `setup-wizard <version>` |
+| `version` / `--version` / `-v` | Print `zerotools <version>` |
 | `arch` | Print the plugin architecture tag: `x64` for `x86_64`, `arm64` for `aarch64*`; fails on anything else |
 | `status` | Print firmware, LAN network, WAN protocol, architecture (raw and tag), wizard version |
 | `help` / `--help` / `-h` | Print usage |
 
 Note the two architecture spellings: `arch` prints the plugin tag
-(`x64`/`arm64`), while self-update release assets are named
-`zerowrt-x86_64` / `zerowrt-arm64`.
+(`x64`/`arm64`), while self-update downloads the arch-matched apk.
 
 ### Environment overrides
 
@@ -162,7 +161,7 @@ a real release asset; entries that failed the probe are excluded.
 Design points:
 
 - **Allowlist, persisted by ID.** The choice is stored through `uci` as
-  `zerowrt.settings.mirror` in `/etc/config/zerowrt`, and only the source
+  `zerotools.settings.mirror` in `/etc/config/zerotools`, and only the source
   ID is stored. A tampered config therefore cannot redirect downloads to
   an arbitrary host; an unknown ID falls back to direct.
 - **Prefix wrapping.** A source prepends its `https://<host>/` prefix to
@@ -236,7 +235,12 @@ strands stale settings:
   `network.lan.ip6assign` is deleted. Local address services are fully
   off: `dhcp.lan.dhcpv6=disabled`, `ra=disabled`, `ndp=disabled` (setting
   only `dhcp.lan.ignore=1` would stop dnsmasq but odhcpd would keep
-  sending RA/DHCPv6). For DHCPv4 there are two sub-cases:
+  sending RA/DHCPv6), and `dhcp.@dnsmasq[0].filter_aaaa=1` completes the
+  IPv6-off set (the main-router guide and default restore clear it).
+  The form prefills the detected default gateway (falling back to the
+  current LAN address) and suggests the next address (`.2`) when the LAN
+  address would clash with the gateway; DNS prefills the gateway and is
+  user-editable. For DHCPv4 there are two sub-cases:
   - *Main router serves DHCP* (default): `dhcp.lan.ignore=1`,
     `dhcpv4=disabled`. Clients must then receive the side-router's IP as
     gateway and DNS — set on the clients, or handed out by the main
@@ -244,18 +248,25 @@ strands stale settings:
   - *This device serves DHCP*: `dhcpv4=server` with `dhcp_option` `3,<LAN
     IP>` and `6,<LAN IP>` so clients get this device as gateway/DNS. The
     main router's DHCP must be off, or the two servers race.
-  - The optional firewall `masq` flag goes on the LAN zone, because
-    one-arm bypass traffic leaves through the LAN.
+  - Firewall `masq` (IP masquerading) defaults on for the LAN zone,
+    because one-arm bypass traffic leaves through the LAN.
 
 ### IPv6 toggle
 
-On: `network.wan.ipv6=1`, `network.wan6.proto=dhcpv6`,
-`network.wan6.device=@wan`, `dhcp.lan.dhcpv6=server`, `dhcp.lan.ra=server`.
-Off: the mirror image (`ipv6=0`, `wan6.proto=none`, both LAN services
-`disabled`). Enabling is refused in side-router mode (`wan.proto=none`):
-a side-router must not advertise itself. It commits `network` and `dhcp`
-(reverting staged writes on failure), then reloads `network` and restarts
-`odhcpd`. It must never restart the whole network service: that tears
+The toggle moves all three LuCI locations together. On:
+`network.wan.ipv6=1`, `network.wan6.proto=dhcpv6`,
+`network.wan6.device=@wan`, `network.lan.ip6assign=60`,
+`dhcp.lan.dhcpv6=server`, `dhcp.lan.ra=server`, and
+`dhcp.@dnsmasq[0].filter_aaaa=0`. Off: the mirror image (`ipv6=0`,
+`wan6.proto=none`, both LAN services `disabled`, `filter_aaaa=1`), with
+`ip6assign` deleted — LuCI's "disabled" assignment length is the empty
+value, i.e. no option. Enabling is refused in side-router mode
+(`wan.proto=none`): a side-router must not advertise itself. Disabling
+there applies the same IPv6-off set. The main-router guide and default restore also clear
+`filter_aaaa=0` so no IPv6-off residue survives a mode switch. It commits
+`network` and `dhcp` (reverting staged writes on failure), then reloads
+`network` and restarts `odhcpd` and `dnsmasq` (the filter is baked into
+the generated dnsmasq config; dnsmasq holds no LAN address). It must never restart the whole network service: that tears
 down `br-lan`/`lo` while netifd rebuilds and kills the user's LuCI/ttyd
 session for a WAN6-only change (real-device incident, 2026-12-29).
 Reload is the LuCI/ucitrack mechanism; netifd reconciles only changed
@@ -268,10 +279,31 @@ interfaces, so LAN IPv4 and the current session stay up.
   `passwd` reads the password twice from stdin when piped).
 - **Factory reset**: two confirmations, then `firstboot -y && reboot`. The
   LAN address returns to the ZeroWrt default `10.0.0.1`.
-- **Connectivity check** and **speed test** are read-only: gateway/external
-  ping, DNS lookup, HTTPS probe; the Ookla binary from
-  `luci-app-netspeedtest` when present (its JSON bandwidth fields are
-  bytes/second and are converted to Mbps).
+- **Network diagnostics** is read-only and streams in-frame: WAN mode,
+  gateway/external ping, DNS lookup, HTTPS probe, IPv6 state, with fix
+  hints (PPPoE credentials, unreliable DNS) instead of early exit.
+- **Capture logs** writes logread/dmesg/interfaces/routes and
+  network/dhcp/firewall UCI to `/tmp/zerotools-logs.txt` (0600) with
+  passwords redacted; never to `/www` (unauthenticated download).
+- **Package feeds**: mirror switch rewrites only OpenWrt release lines
+  in `distfeeds.list` (allowlisted hosts; domestic mirrors nest under
+  `/openwrt`, official serves `/releases`), keeps ZeroWrt plugin lines,
+  verifies with `apk update` and restores the previous file on failure.
+  Plugin-feed restore stays as the separate recovery entry.
+- **ttyd terminal**: enable/disable and port via UCI, restarting only
+  ttyd. No passwordless-root option is offered (CatTools' toggle is a
+  root-shell backdoor on port 7681).
+- **HTTPS certificate**: imports `/tmp/cert.zip` (uploaded via SCP/LuCI)
+  by basename allowlist (no extraction by entry name, so traversal
+  cannot escape), validates PEM and cert/key pairing, backs up the
+  previous pair and writes the key 0600. ZeroWrt serves LuCI via nginx:
+  the pair lands in `/etc/nginx/conf.d/_lan.crt/.key`, UCI
+  `nginx._lan.ssl_certificate(_key)` is set, `uci_manage_ssl` is removed
+  so nginx-util cannot regenerate a self-signed pair over it, and
+  `443 ssl` is added to `listen` while port 80 stays (a bad cert can
+  never lock the user out). Stock uhttpd systems use
+  `/etc/uhttpd.crt/.key` with `uhttpd.main.cert/key`. The web server is
+  restarted and the backup restored on failure.
 
 ## Network apply and restore default
 
@@ -372,19 +404,16 @@ GitHub releases, through the selected acceleration source:
 1. Resolve the latest tag (GitHub API on a direct route, redirect parsing
    through a mirror; see Acceleration sources). If it is not newer than
    the running version, report "already latest" and stop.
-2. After confirmation, download the architecture's asset —
-   `zerowrt-x86_64` or `zerowrt-arm64` — **and** its `.sha256` file. The
-   checksum is mandatory: a missing checksum file or a mismatch aborts the
-   update with the running version untouched.
-3. Copy the current binary to `zerowrt.bak` (next to the running binary)
-   for manual rollback.
-4. Replace atomically on the same filesystem (write `<self>.new`, then
-   rename over `<self>`), so an interrupted update never leaves a
-   truncated binary.
+2. After confirmation, download the architecture's apk asset —
+   `zerotools_<version>-r1_x86_64.apk`, `..._aarch64_generic.apk` or
+   `..._aarch64_cortex-a53.apk` — **and** `sha256sums`. The checksum is
+   mandatory: a missing entry or a mismatch aborts the update with the
+   running version untouched.
+3. Install with `apk add --allow-untrusted`; apk keeps the previous
+   version installed if the install fails.
 
-Release assets must therefore always publish `zerowrt-x86_64`,
-`zerowrt-x86_64.sha256`, `zerowrt-arm64`, and `zerowrt-arm64.sha256`
-together, with the tag matching the version inside the binary.
+Releases publish only apk/ipk packages for the three architectures plus
+`sha256sums` covering all of them — no bare binaries.
 
 ## Testing and QC
 
@@ -428,7 +457,7 @@ Preserve these unless a change explicitly sets out to change them:
   (`add_list network.lan.ipaddr=<ip>/<prefix>`), never a bare address.
 - PPPoE writes an explicit `wan6` on `@wan`.
 - Feed restore is idempotent and keeps upstream lines.
-- Self-update requires a matching SHA-256 and keeps `zerowrt.bak`;
+- Self-update installs the arch-matched apk only after SHA-256 verification;
   plugin installers likewise run only after checksum verification.
 - All input is validated before the first `uci` write; staged writes are
   reverted on failure.

@@ -7,8 +7,8 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
-	"github.com/MinimaxFlora/setup-wizard/internal/theme"
-	"github.com/MinimaxFlora/setup-wizard/internal/ui"
+	"github.com/MinimaxFlora/zerotools/internal/theme"
+	"github.com/MinimaxFlora/zerotools/internal/ui"
 )
 
 type field struct {

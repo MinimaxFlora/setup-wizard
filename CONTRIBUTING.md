@@ -1,4 +1,4 @@
-# Contributing to setup-wizard
+# Contributing to zerotools
 
 Thanks for your interest in improving the ZeroWrt terminal setup wizard.
 This document explains how to set up, what to check before opening a pull
@@ -9,7 +9,7 @@ request, and the conventions this repository follows.
 | Path | Purpose |
 | --- | --- |
 | `files/zerowrt` | The wizard itself: a single Bash script, installed as `/usr/bin/zerowrt` (with a `ZeroWrt` symlink) |
-| `Makefile` | OpenWrt package definition (`setup-wizard`, `PKGARCH:=all`) |
+| `Makefile` | OpenWrt package definition (`zerotools`, `PKGARCH:=all`) |
 | `tests/run.sh` | Self-contained test suite with mocked `uci`/`apk` |
 | `docs/` | English design documentation, see [docs/design.md](docs/design.md) |
 | `README*.md` | User documentation in five languages |
@@ -21,8 +21,8 @@ You need `bash`, [ShellCheck](https://www.shellcheck.net/), and
 `uci` and `apk` and drive the menus through numbered (non-TTY) input.
 
 ```sh
-git clone https://github.com/MinimaxFlora/setup-wizard.git
-cd setup-wizard
+git clone https://github.com/MinimaxFlora/zerotools.git
+cd zerotools
 bash tests/run.sh
 ```
 
@@ -87,7 +87,7 @@ behavior is covered — especially for anything that writes `uci` configuration.
 
 ## Reporting bugs and requesting features
 
-Use the [issue templates](https://github.com/MinimaxFlora/setup-wizard/issues/new/choose).
+Use the [issue templates](https://github.com/MinimaxFlora/zerotools/issues/new/choose).
 For bugs, include the wizard version (`zerowrt version`), firmware version,
 architecture, the exact menu path, and what happened — with passwords and
 subscription URLs removed. Security problems go through

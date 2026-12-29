@@ -8,10 +8,10 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"github.com/MinimaxFlora/setup-wizard/internal/features"
-	"github.com/MinimaxFlora/setup-wizard/internal/i18n"
-	"github.com/MinimaxFlora/setup-wizard/internal/system"
-	"github.com/MinimaxFlora/setup-wizard/internal/tui"
+	"github.com/MinimaxFlora/zerotools/internal/features"
+	"github.com/MinimaxFlora/zerotools/internal/i18n"
+	"github.com/MinimaxFlora/zerotools/internal/system"
+	"github.com/MinimaxFlora/zerotools/internal/tui"
 )
 
 func main() {
@@ -60,7 +60,7 @@ func main() {
 		&cobra.Command{
 			Use: "version", Short: tr.T("cli.version"),
 			Run: func(cmd *cobra.Command, args []string) {
-				fmt.Println("setup-wizard " + system.Version)
+				fmt.Println("zerotools " + system.Version)
 			},
 		},
 		&cobra.Command{

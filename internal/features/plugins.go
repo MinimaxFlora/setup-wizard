@@ -10,9 +10,9 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/MinimaxFlora/setup-wizard/internal/i18n"
-	"github.com/MinimaxFlora/setup-wizard/internal/mirror"
-	"github.com/MinimaxFlora/setup-wizard/internal/system"
+	"github.com/MinimaxFlora/zerotools/internal/i18n"
+	"github.com/MinimaxFlora/zerotools/internal/mirror"
+	"github.com/MinimaxFlora/zerotools/internal/system"
 )
 
 type Plugin struct {
@@ -57,7 +57,6 @@ var Plugins = []Plugin{
 	{ID: "nikki", Name: "Nikki", Desc: "plugin.nikki.desc", Asset: "luci-app-nikki", ArchSpecific: true},
 	{ID: "passwall", Name: "PassWall", Desc: "plugin.passwall.desc", Asset: "luci-app-passwall", ArchSpecific: true},
 	{ID: "passwall2", Name: "PassWall2", Desc: "plugin.passwall2.desc", Asset: "luci-app-passwall2", ArchSpecific: true},
-	{ID: "netspeedtest", Name: "Netspeed Test", Desc: "plugin.netspeedtest.desc", Asset: "luci-app-netspeedtest", ArchSpecific: true},
 	{ID: "uninstall", Name: "plugin.uninstall.name", Desc: "plugin.uninstall.desc", Asset: "luci-app-uninstall.run"},
 }
 

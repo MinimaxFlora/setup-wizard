@@ -8,12 +8,12 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/MinimaxFlora/setup-wizard/internal/i18n"
-	"github.com/MinimaxFlora/setup-wizard/internal/mirror"
-	"github.com/MinimaxFlora/setup-wizard/internal/system"
+	"github.com/MinimaxFlora/zerotools/internal/i18n"
+	"github.com/MinimaxFlora/zerotools/internal/mirror"
+	"github.com/MinimaxFlora/zerotools/internal/system"
 )
 
-const DiagnosticsPath = "/tmp/zerowrt-diagnostics.txt"
+const DiagnosticsPath = "/tmp/zerotools-diagnostics.txt"
 
 // Diagnostics reads only named non-secret fields, so passwords/tokens can never leak into the report.
 func (s *Service) Diagnostics(ctx context.Context) (string, error) {

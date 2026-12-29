@@ -8,8 +8,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/MinimaxFlora/setup-wizard/internal/i18n"
-	"github.com/MinimaxFlora/setup-wizard/internal/system"
+	"github.com/MinimaxFlora/zerotools/internal/i18n"
+	"github.com/MinimaxFlora/zerotools/internal/system"
 )
 
 // TestMoveUninstallMenu: Lua and JS both hard-code admin/vum/uninstall; both must move or APIs 404.
