@@ -3,6 +3,7 @@ package system
 
 import (
 	"context"
+	"os"
 	"strconv"
 	"strings"
 )
@@ -10,6 +11,7 @@ import (
 // Status is probed asynchronously and rendered from memory, never probed in View.
 type Status struct {
 	Firmware string
+	Kernel   string
 	LANIP    string
 	LANNet   string
 	WANProto string
@@ -73,6 +75,7 @@ func (s *System) CollectStatus(ctx context.Context) Status {
 	}
 	return Status{
 		Firmware: s.FirmwareVersion(),
+		Kernel:   s.KernelVersion(),
 		LANIP:    lan,
 		LANNet:   net,
 		WANProto: s.WANProto(ctx),
@@ -83,4 +86,70 @@ func (s *System) CollectStatus(ctx context.Context) Status {
 		MirrorID: s.MirrorID(ctx),
 		Ports:    s.Ports(),
 	}
+}
+
+// KernelVersion reads osrelease; empty when unavailable.
+func (s *System) KernelVersion() string {
+	b, err := os.ReadFile(s.Path("/proc/sys/kernel/osrelease"))
+	if err != nil {
+		return ""
+	}
+	return strings.TrimSpace(string(b))
+}
+
+// CPUSampler derives usage from /proc/stat deltas between samples.
+type CPUSampler struct {
+	sys   *System
+	total uint64
+	idle  uint64
+	ready bool
+}
+
+func (s *System) NewCPUSampler() *CPUSampler { return &CPUSampler{sys: s} }
+
+// Sample returns percent busy since the previous call; ok=false on the
+// first call (no baseline yet) or when /proc/stat cannot be parsed.
+func (c *CPUSampler) Sample() (float64, bool) {
+	b, err := os.ReadFile(c.sys.Path("/proc/stat"))
+	if err != nil {
+		return 0, false
+	}
+	total, idle, ok := parseCPUStat(string(b))
+	if !ok {
+		return 0, false
+	}
+	prevTotal, prevIdle, wasReady := c.total, c.idle, c.ready
+	c.total, c.idle, c.ready = total, idle, true
+	if !wasReady || total <= prevTotal {
+		return 0, false
+	}
+	busy := float64((total-prevTotal)-(idle-prevIdle)) / float64(total-prevTotal) * 100
+	if busy < 0 {
+		busy = 0
+	}
+	if busy > 100 {
+		busy = 100
+	}
+	return busy, true
+}
+
+func parseCPUStat(text string) (total, idle uint64, ok bool) {
+	for _, line := range strings.Split(text, "\n") {
+		fields := strings.Fields(line)
+		if len(fields) < 5 || fields[0] != "cpu" {
+			continue
+		}
+		for i, f := range fields[1:] {
+			n, err := strconv.ParseUint(f, 10, 64)
+			if err != nil {
+				return 0, 0, false
+			}
+			total += n
+			if i == 3 || i == 4 { // idle + iowait
+				idle += n
+			}
+		}
+		return total, idle, true
+	}
+	return 0, 0, false
 }

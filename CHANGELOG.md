@@ -6,6 +6,19 @@ new version tags. Entries below record the full v1.0.0 feature set.
 
 ## v1.0.0
 
+- **Advanced-uninstall menu move no longer crashes LuCI:** the parent
+  VUM entry is neutralised in place (variable kept as a dummy table)
+  instead of deleting its line, menu.d JSON is rewritten structurally,
+  and unrecognised controller shapes abort the move untouched.
+- **Plugin installs show one progress bar** (percent, size, rate) and a
+  clean installing/done status; failures show extracted error lines
+  instead of the full installer log.
+- **Status strip adds kernel version and live CPU usage** (refreshed
+  every second from /proc/stat deltas).
+- **Firmware update speaks the real luci-app-ota protocol:**
+  `check.newer`, `ok:false` code/msg surfaced, background download
+  polled via `status.state` until `downloaded` before `apply --keep 1`.
+
 - **43 interface languages, aligned with LuCI** (the 42 languages LuCI
   ships `luci-i18n-base` packages for on OpenWrt 25.12, plus English).
   All UI strings live in embedded `internal/i18n/locales/*.json`; the

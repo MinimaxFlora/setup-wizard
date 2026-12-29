@@ -150,17 +150,19 @@ func (a *App) factoryResetAction() tea.Cmd {
 }
 
 func (a *App) firmwareAction() tea.Cmd {
+	hasUpdate := false
 	return a.startTask(a.t("basic.firmware"), func(ctx context.Context) (string, error) {
 		out, has, err := a.svc.FirmwareCheck(ctx)
 		if err != nil {
 			return out, err
 		}
+		hasUpdate = has
 		if has {
 			return out + "\n\n" + a.t("firmware.new_found"), nil
 		}
 		return out + "\n\n" + a.t("firmware.latest"), nil
 	}, func(a *App, out string, err error) tea.Cmd {
-		if err != nil || !strings.Contains(out, a.t("firmware.new_found")) {
+		if err != nil || !hasUpdate {
 			return reportTask(a.t("basic.firmware"))(a, out, err)
 		}
 		return a.openForm(&formModel{
@@ -535,7 +537,7 @@ func (a *App) pluginAction(p features.Plugin) tea.Cmd {
 			}
 			src := a.Mirror()
 			// Install output streams in-frame; the panel never suspends to the raw terminal.
-			return a.startStreamTask(a.t("plugin.downloading", name),
+			return a.startStreamTaskMode(a.t("plugin.downloading", name),
 				func(ctx context.Context, log func(string)) (string, error) {
 					return a.svc.InstallPlugin(ctx, p, src, log)
 				},
@@ -545,13 +547,21 @@ func (a *App) pluginAction(p features.Plugin) tea.Cmd {
 					if err != nil {
 						body = a.tr.Format(err)
 						isErr = true
-					}
-					if len(a.lastLog) > 0 {
-						body += "\n\n" + strings.Join(a.lastLog, "\n")
+						if lines := errorLines(a.lastLog); len(lines) > 0 {
+							body += "\n\n" + strings.Join(lines, "\n")
+						}
+					} else {
+						// Keep only notes the user must see, not the install log.
+						for _, line := range a.lastLog {
+							if line == a.t("plugin.uninstall.menu_moved") ||
+								line == a.t("plugin.adguard.chmod_note") {
+								body += "\n" + line
+							}
+						}
 					}
 					a.report = &reportModel{title: name, body: body, isErr: isErr}
 					return nil
-				}), nil
+				}, true), nil
 		},
 	})
 }

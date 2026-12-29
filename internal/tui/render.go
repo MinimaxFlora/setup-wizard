@@ -40,10 +40,16 @@ func (a *App) statusStrip(w int) string {
 	if wan == "" {
 		wan = "--"
 	}
+	cpu := "--"
+	if a.cpuOK {
+		cpu = fmt.Sprintf("%.0f%%", a.cpu)
+	}
 	return ui.Strip(a.style(), []ui.StripItem{
 		{Icon: a.ic.Host, Label: a.t("status.firmware"), Value: orDash(st.Firmware)},
+		{Icon: a.ic.Core, Label: a.t("status.kernel"), Value: orDash(st.Kernel)},
 		{Icon: a.ic.Globe, Label: "LAN", Value: orDash(st.LANNet), Kind: ui.KindAccent},
 		{Icon: a.ic.Link, Label: "WAN", Value: wan},
+		{Icon: a.ic.Core, Label: "CPU", Value: cpu},
 		{Icon: a.ic.Download, Label: a.t("status.mirror"), Value: mirror.ByID(st.MirrorID).DisplayName(a.tr)},
 		{Icon: a.ic.Core, Label: a.t("status.wizard"), Value: "v" + system.Version},
 	}, w)

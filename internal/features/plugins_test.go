@@ -22,9 +22,14 @@ func TestMoveUninstallMenu(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	lua := "entry({ 'admin', 'vum'}, firstchild(), _('VUM'), 60)\n" +
-		"entry({ 'admin', 'vum', 'uninstall'}, view('uninstall/main'), _('x'), 90)\n" +
-		"entry({ 'admin', 'vum', 'uninstall', 'list'}, call('action_list')).leaf = true\n"
+	// Real controller shape: the parent entry is assigned to a local that
+	// following lines keep using; deleting that line crashed LuCI (e nil).
+	lua := "local e\n" +
+		"e = entry({'admin', 'vum'}, firstchild(), _('VUM插件库'), 60)\n" +
+		"e.dependent = false\n" +
+		"e.acl_depends = { 'luci-app-uninstall' }\n" +
+		"entry({'admin', 'vum', 'uninstall'}, view('uninstall/main'), _('高级卸载'), 90)\n" +
+		"entry({'admin', 'vum', 'uninstall', 'list'}, call('action_list')).leaf = true\n"
 	if err := os.WriteFile(controller, []byte(lua), 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -41,6 +46,9 @@ func TestMoveUninstallMenu(t *testing.T) {
 	if strings.Contains(string(got), "vum") {
 		t.Errorf("controller still mentions vum:\n%s", got)
 	}
+	if !strings.Contains(string(got), "e = {}") || !strings.Contains(string(got), "e.dependent = false") {
+		t.Errorf("parent variable not preserved as dummy table:\n%s", got)
+	}
 	if !strings.Contains(string(got), "'admin', 'services', 'uninstall'") {
 		t.Errorf("controller not moved to services:\n%s", got)
 	}
@@ -56,5 +64,14 @@ func TestMoveUninstallMenu(t *testing.T) {
 	svc.moveUninstallMenu(context.Background(), func(s string) { logs = append(logs, s) })
 	if len(logs) != 0 {
 		t.Errorf("second run should be a no-op, logged %v", logs)
+	}
+}
+
+// A multi-line parent entry cannot be rewritten confidently: the file must
+// be left untouched rather than risk breaking LuCI.
+func TestMoveUninstallMenuAbortsOnUnknownShape(t *testing.T) {
+	lua := "local e = entry({'admin', 'vum'},\n firstchild(), _('VUM'), 60)\ne.dependent = false\n"
+	if _, ok := moveUninstallLua(lua); ok {
+		t.Fatal("multi-line parent entry must abort migration")
 	}
 }

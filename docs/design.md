@@ -389,12 +389,14 @@ There are two distinct updates; do not conflate them.
 
 ### Firmware update
 
-Delegated entirely to the ZeroWrt OTA tool (`$ZW_OTA`, default
-`/usr/bin/ota`). The wizard runs `ota check`, treats an
-`update`/`has_update`/`available: true` field in its output as "update
-available", then — each step confirmed by the user — `ota download`,
-`ota status`, and `ota apply --keep 1` (flash keeping configuration). If
-the OTA tool is missing, the wizard says so and does nothing.
+Delegated entirely to luci-app-ota (`$ZW_OTA`, default `/usr/bin/ota`),
+the OTA backend of the OpenWrt-Action firmware. Every subcommand prints
+one JSON object; `ok:false` exits non-zero with `code`/`msg`, which the
+wizard surfaces verbatim. `ota check` reports `check.newer` plus local and
+remote versions. After user confirmation the wizard runs `ota download`
+(background worker), polls `ota status` until `state` is `downloaded`
+(aborting on `failed`), and only then `ota apply --keep 1`. If the OTA
+tool is missing, the wizard says so and does nothing.
 
 ### Script self-update
 

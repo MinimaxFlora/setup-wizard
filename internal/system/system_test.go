@@ -148,3 +148,27 @@ func TestSaveSettingsCreatesConfigFile(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+// CPU usage is a delta between /proc/stat samples, never a fixed value.
+func TestCPUSamplerDelta(t *testing.T) {
+	root := t.TempDir()
+	stat := filepath.Join(root, "proc/stat")
+	if err := os.MkdirAll(filepath.Dir(stat), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	write := func(s string) {
+		if err := os.WriteFile(stat, []byte(s), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write("cpu  100 0 100 800 0 0 0 0 0 0\ncpu0 1 2 3 4\n")
+	sampler := (&System{Root: root}).NewCPUSampler()
+	if _, ok := sampler.Sample(); ok {
+		t.Fatal("first sample has no baseline")
+	}
+	write("cpu  150 0 150 900 0 0 0 0 0 0\n")
+	pct, ok := sampler.Sample()
+	if !ok || pct != 50 {
+		t.Fatalf("pct=%v ok=%v, want 50 true", pct, ok)
+	}
+}

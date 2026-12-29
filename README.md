@@ -107,9 +107,10 @@ already-bound WAN port and never asks about ports.
 Every plugin is downloaded as a `.run` installer plus its `.sha256` file
 from this repository's fixed `package` release, through the selected
 acceleration source. The installer runs only after the SHA-256 checksum
-verifies. Download progress, checksum verification and installer output
-stream into a log viewport inside the TUI frame — the panel never exits
-to the raw terminal; Esc cancels and kills the installer.
+verifies. Downloads show one progress bar (percent, size, rate) and
+installs show a clean status inside the TUI frame — the panel never exits
+to the raw terminal; failures show the extracted error lines, and Esc
+cancels and kills the installer.
 
 ### Acceleration source (in Basic settings)
 

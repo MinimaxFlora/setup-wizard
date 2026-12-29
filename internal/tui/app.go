@@ -6,7 +6,9 @@ package tui
 import (
 	"context"
 	"os"
+	"strconv"
 	"strings"
+	"time"
 
 	"charm.land/bubbles/v2/spinner"
 	tea "charm.land/bubbletea/v2"
@@ -21,6 +23,11 @@ import (
 )
 
 type statusMsg system.Status
+
+type cpuMsg struct {
+	pct float64
+	ok  bool
+}
 
 type toastMsg string
 
@@ -42,12 +49,15 @@ type App struct {
 	auto bool
 	ic   icons.Set
 
-	stack  []*menu
-	width  int
-	height int
-	sized  bool
-	status system.Status
-	ready  bool
+	stack   []*menu
+	width   int
+	height  int
+	sized   bool
+	status  system.Status
+	ready   bool
+	cpu     float64
+	cpuOK   bool
+	sampler *system.CPUSampler
 
 	form    *formModel
 	task    *taskModel
@@ -91,7 +101,7 @@ func New(sys *system.System, svc *features.Service, opts Options) *App {
 	tr := i18n.New(lang)
 	sys.Tr, svc.Tr = tr, tr
 	// NO_COLOR must not downgrade glyphs: ttyd sets it while rendering Unicode fine.
-	a := &App{sys: sys, svc: svc, tr: tr, skin: skin, dark: dark, auto: auto, ic: ic}
+	a := &App{sys: sys, svc: svc, tr: tr, skin: skin, dark: dark, auto: auto, ic: ic, sampler: sys.NewCPUSampler()}
 	a.stack = []*menu{a.rootMenu()}
 	return a
 }
@@ -140,11 +150,20 @@ func (a *App) Mirror() mirror.Source { return mirror.ByID(a.status.MirrorID) }
 
 // Init returns commands so startup never blocks on probing.
 func (a *App) Init() tea.Cmd {
-	cmds := []tea.Cmd{a.collectStatus()}
+	cmds := []tea.Cmd{a.collectStatus(), a.cpuTick()}
 	if a.auto {
 		cmds = append(cmds, func() tea.Msg { return tea.RequestBackgroundColor() })
 	}
 	return tea.Batch(cmds...)
+}
+
+// cpuTick refreshes CPU usage every second from /proc/stat deltas.
+func (a *App) cpuTick() tea.Cmd {
+	sampler := a.sampler
+	return tea.Tick(time.Second, func(time.Time) tea.Msg {
+		pct, ok := sampler.Sample()
+		return cpuMsg{pct: pct, ok: ok}
+	})
 }
 
 func (a *App) collectStatus() tea.Cmd {
@@ -195,6 +214,11 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		a.status = system.Status(msg)
 		a.ready = true
 		return a, nil
+	case cpuMsg:
+		if msg.ok {
+			a.cpu, a.cpuOK = msg.pct, true
+		}
+		return a, a.cpuTick()
 	case toastMsg:
 		if msg != "" {
 			a.toast = string(msg)
@@ -211,6 +235,14 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return a.finishTask(msg)
 	case taskLogMsg:
 		if a.task != nil {
+			if rest, found := strings.CutPrefix(string(msg), features.ProgressPrefix); found {
+				if f := strings.Fields(rest); len(f) == 2 {
+					done, _ := strconv.ParseInt(f[0], 10, 64)
+					total, _ := strconv.ParseInt(f[1], 10, 64)
+					a.task.setProgress(done, total)
+				}
+				return a, listenLog(a.task.logCh)
+			}
 			a.task.lines = append(a.task.lines, string(msg))
 			if len(a.task.lines) > 2000 {
 				a.task.lines = a.task.lines[len(a.task.lines)-2000:]

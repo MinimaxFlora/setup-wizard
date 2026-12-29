@@ -9,11 +9,14 @@ import (
 	"regexp"
 	"strings"
 	"testing"
+	"time"
 
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
 
 	"github.com/MinimaxFlora/zerotools/internal/features"
+	"github.com/MinimaxFlora/zerotools/internal/i18n"
+	"github.com/MinimaxFlora/zerotools/internal/icons"
 	"github.com/MinimaxFlora/zerotools/internal/system"
 	"github.com/MinimaxFlora/zerotools/internal/theme"
 )
@@ -231,5 +234,41 @@ func TestPortBindingToggle(t *testing.T) {
 	a.togglePort("eth1")
 	if a.binding.wan != "" {
 		t.Fatalf("wan=%q want all LAN", a.binding.wan)
+	}
+}
+
+// One progress bar with percent/size/rate replaces per-line download logs.
+func TestProgressBar(t *testing.T) {
+	task := &taskModel{}
+	task.setProgress(50<<20, 100<<20)
+	bar := task.progressBar(20)
+	if !strings.Contains(bar, "50%") || !strings.Contains(bar, "50.0 MiB / 100.0 MiB") {
+		t.Fatalf("bar = %q", bar)
+	}
+	if strings.Count(bar, "█") != 10 {
+		t.Fatalf("filled cells wrong: %q", bar)
+	}
+}
+
+func TestErrorLinesExtractsFailures(t *testing.T) {
+	lines := []string{"Downloading...", "apk: installing", "ERROR: unable to select packages", "done"}
+	got := errorLines(lines)
+	if len(got) != 1 || !strings.Contains(got[0], "ERROR") {
+		t.Fatalf("got %v", got)
+	}
+}
+
+// Quiet install card: stage + bar only, raw installer lines stay hidden.
+func TestQuietTaskCard(t *testing.T) {
+	a := &App{tr: i18n.New("en"), skin: theme.DefaultSkin(), dark: true, ic: icons.Symbols(), width: 100, height: 36}
+	a.task = &taskModel{title: "Downloading X", quiet: true, start: time.Now(),
+		lines: []string{"Downloading luci-app-x.run ...", "apk: installing noise", "Verifying SHA-256 checksum ..."}}
+	a.task.setProgress(25<<20, 100<<20)
+	card := strings.Join(a.taskCard(100), "\n")
+	if !strings.Contains(card, "25%") || !strings.Contains(card, "Verifying") {
+		t.Fatalf("card missing bar/stage:\n%s", card)
+	}
+	if strings.Contains(card, "apk: installing noise") {
+		t.Fatalf("raw log leaked into quiet card:\n%s", card)
 	}
 }

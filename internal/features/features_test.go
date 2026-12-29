@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/MinimaxFlora/zerotools/internal/domain"
+	"github.com/MinimaxFlora/zerotools/internal/i18n"
 	"github.com/MinimaxFlora/zerotools/internal/system"
 )
 
@@ -21,6 +22,7 @@ type recorder struct {
 	gets    map[string]string
 	failOn  string
 	otaOut  string
+	otaSeq  map[string][]string
 }
 
 func (r *recorder) exec(ctx context.Context, stdin, name string, args ...string) (string, error) {
@@ -39,7 +41,13 @@ func (r *recorder) exec(ctx context.Context, stdin, name string, args ...string)
 		return r.gets[strings.TrimPrefix(joined, "-q get ")], nil
 	case strings.HasPrefix(joined, "add firewall forwarding"):
 		return "cfg123", nil
-	case strings.Contains(call, "ota check"):
+	case strings.Contains(call, "ota "):
+		for cmd, outs := range r.otaSeq {
+			if strings.Contains(call, "ota "+cmd) && len(outs) > 0 {
+				r.otaSeq[cmd] = outs[1:]
+				return outs[0], nil
+			}
+		}
 		return r.otaOut, nil
 	}
 	return "", nil
@@ -225,7 +233,9 @@ func TestRestoreFeedsIdempotentAndUpdateFailure(t *testing.T) {
 	}
 }
 
-func TestFirmwareCheckUnknownOutput(t *testing.T) {
+// Real luci-app-ota shape: {ok, check:{newer, local, remote}}; ok=false
+// carries code/msg and exits non-zero.
+func TestFirmwareCheckOTA(t *testing.T) {
 	svc, rec, root := testService(t)
 	svc.Sys.OTA = "/usr/bin/ota"
 	mustWrite(t, filepath.Join(root, "usr/bin/ota"), "#!/bin/sh\n")
@@ -233,13 +243,53 @@ func TestFirmwareCheckUnknownOutput(t *testing.T) {
 	if _, _, err := svc.FirmwareCheck(context.Background()); err == nil {
 		t.Fatal("unknown OTA output must not read as up-to-date")
 	}
-	rec.otaOut = `{"update": true}`
-	if _, has, err := svc.FirmwareCheck(context.Background()); err != nil || !has {
-		t.Fatalf("has=%v err=%v", has, err)
+	rec.otaOut = `{"ok":true,"check":{"newer":true,"local":{"version":"25.12.7"},"remote":{"version":"25.12.8"}}}`
+	if out, has, err := svc.FirmwareCheck(context.Background()); err != nil || !has || !strings.Contains(out, "25.12.8") {
+		t.Fatalf("out=%q has=%v err=%v", out, has, err)
 	}
-	rec.otaOut = `{"available": false}`
+	rec.otaOut = `{"ok":true,"check":{"newer":false,"local":{"version":"25.12.7"},"remote":{"version":"25.12.7"}}}`
 	if _, has, err := svc.FirmwareCheck(context.Background()); err != nil || has {
 		t.Fatalf("has=%v err=%v", has, err)
+	}
+	rec.otaOut = `{"ok":false,"code":"network","msg":"curl failed"}`
+	if _, _, err := svc.FirmwareCheck(context.Background()); err == nil || !strings.Contains(i18n.New("en").Format(err), "curl failed") {
+		t.Fatalf("ok=false must surface msg, err=%v", err)
+	}
+}
+
+// Download is background in luci-app-ota: apply only after status downloaded.
+func TestFirmwareApplyOTAFlow(t *testing.T) {
+	svc, rec, root := testService(t)
+	svc.Sys.OTA = "/usr/bin/ota"
+	mustWrite(t, filepath.Join(root, "usr/bin/ota"), "#!/bin/sh\n")
+	old := otaPollInterval
+	otaPollInterval = 0
+	defer func() { otaPollInterval = old }()
+	rec.otaSeq = map[string][]string{
+		"download": {`{"ok":true,"status":{"state":"downloading"}}`},
+		"status": {
+			`{"ok":true,"status":{"state":"downloading","received":10,"total":100}}`,
+			`{"ok":true,"status":{"state":"downloaded","received":100,"total":100}}`,
+		},
+		"apply": {`{"ok":true,"keep":1}`},
+	}
+	if _, err := svc.FirmwareApply(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if !rec.has("ota apply --keep 1") {
+		t.Fatalf("apply not called: %v", rec.calls)
+	}
+	// Failed download must abort before apply.
+	rec.calls = nil
+	rec.otaSeq = map[string][]string{
+		"download": {`{"ok":true,"status":{"state":"downloading"}}`},
+		"status":   {`{"ok":true,"status":{"state":"failed","msg":"checksum mismatch"}}`},
+	}
+	if _, err := svc.FirmwareApply(context.Background()); err == nil {
+		t.Fatal("failed state must error")
+	}
+	if rec.has("ota apply") {
+		t.Fatal("apply called after failed download")
 	}
 }
 

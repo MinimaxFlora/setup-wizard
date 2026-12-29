@@ -93,9 +93,12 @@ by the author). Read [docs/design.md](docs/design.md) and
   basic settings starts with language (follow-LuCI first, then native
   names); dark/light lives only on the footer `d` key, never as a
   duplicate menu item; no entry appears in two places.
-- Long tasks never leave the TUI frame: plugin installs stream
-  download/checksum/installer output into the task card's log viewport
-  (Esc cancels and kills the child); no `tea.ExecProcess` suspension.
+- Long tasks never leave the TUI frame: plugin installs show one
+  download progress bar plus stage status in the task card (raw installer
+  output is kept only to extract error lines on failure; Esc cancels and
+  kills the child); no `tea.ExecProcess` suspension. Never rewrite LuCI
+  controller/menu files by deleting lines — a deleted parent entry()
+  crashed LuCI on a real device; neutralise in place or abort the rewrite.
 - Do not push, trigger CI beyond the QC workflow, tag, or publish a release
   without the maintainer's explicit instruction for that step; pushing and
   releasing are separate gates.

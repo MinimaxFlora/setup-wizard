@@ -4,16 +4,21 @@ package features
 import (
 	"bufio"
 	"context"
+	"encoding/json"
 	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"strings"
 
 	"github.com/MinimaxFlora/zerotools/internal/i18n"
 	"github.com/MinimaxFlora/zerotools/internal/mirror"
 	"github.com/MinimaxFlora/zerotools/internal/system"
 )
+
+// ProgressPrefix marks a download-progress log line: "<prefix><done> <total>".
+const ProgressPrefix = "\x00progress "
 
 type Plugin struct {
 	ID   string
@@ -82,7 +87,8 @@ func (s *Service) preparePlugin(ctx context.Context, p Plugin, src mirror.Source
 	}
 	progress := func(done, total int64) {
 		if log != nil {
-			log(s.T("plugin.download_progress", humanBytes(done, total)))
+			// Marker line: the TUI renders one progress bar instead of a log flood.
+			log(fmt.Sprintf("%s%d %d", ProgressPrefix, done, total))
 		}
 	}
 	if err := system.DownloadProgress(ctx, src.ReleaseAsset(system.Repo, "package", asset), installer, progress); err != nil {
@@ -157,57 +163,22 @@ func (s *Service) InstallPlugin(ctx context.Context, p Plugin, src mirror.Source
 	return s.T("task.install_done", p.DisplayName(s.Tr)), nil
 }
 
-func humanBytes(done, total int64) string {
-	const unit = 1024
-	format := func(n int64) string {
-		if n < unit {
-			return fmt.Sprintf("%d B", n)
-		}
-		div, exp := int64(unit), 0
-		for v := n / unit; v >= unit; v /= unit {
-			div *= unit
-			exp++
-		}
-		return fmt.Sprintf("%.1f %ciB", float64(n)/float64(div), "KMGT"[exp])
-	}
-	if total > 0 {
-		return format(done) + " / " + format(total)
-	}
-	return format(done)
-}
-
-// moveUninstallMenu rewrites the package's hard-coded Lua/JS routes into Services; rpcd reload keeps sessions.
+// moveUninstallMenu moves Advanced uninstall from its top-level VUM menu into
+// Services. It must never break LuCI: deleting the parent entry() line left
+// later "e.xxx" statements indexing a nil local and crashed menu_json on a
+// real device, so the parent registration is neutralised in place (variable
+// kept, assigned a dummy table) and any shape we cannot rewrite confidently
+// aborts the migration for that file, leaving the original menu working.
 func (s *Service) moveUninstallMenu(ctx context.Context, log func(string)) {
-	files := []string{
-		"/usr/lib/lua/luci/controller/uninstall.lua",
-		"/www/luci-static/resources/view/uninstall/main.js",
-	}
 	changed := false
-	for _, name := range files {
-		path := s.Sys.Path(name)
-		b, err := os.ReadFile(path)
-		if err != nil {
-			continue
-		}
-		text := string(b)
-		next := strings.ReplaceAll(text, "admin/vum/uninstall", "admin/services/uninstall")
-		next = strings.ReplaceAll(next, `'admin', 'vum', 'uninstall'`, `'admin', 'services', 'uninstall'`)
-		next = strings.ReplaceAll(next, `"admin", "vum", "uninstall"`, `"admin", "services", "uninstall"`)
-		lines := strings.Split(next, "\n")
-		kept := lines[:0]
-		for _, line := range lines {
-			if (strings.Contains(line, "admin/vum") || strings.Contains(line, "'admin', 'vum'")) &&
-				!strings.Contains(line, "uninstall") {
-				continue
-			}
-			kept = append(kept, line)
-		}
-		next = strings.Join(kept, "\n")
-		if next != text {
-			if err := os.WriteFile(path, []byte(next), 0o644); err == nil {
-				changed = true
-			}
-		}
+	if rewriteFile(s.Sys.Path("/usr/lib/lua/luci/controller/uninstall.lua"), moveUninstallLua) {
+		changed = true
+	}
+	if rewriteFile(s.Sys.Path("/www/luci-static/resources/view/uninstall/main.js"), moveUninstallRoutes) {
+		changed = true
+	}
+	if rewriteFile(s.Sys.Path("/usr/share/luci/menu.d/luci-app-uninstall.json"), moveUninstallMenuJSON) {
+		changed = true
 	}
 	if !changed {
 		return
@@ -220,4 +191,142 @@ func (s *Service) moveUninstallMenu(ctx context.Context, log func(string)) {
 	}
 	_, _ = s.Sys.Run(ctx, s.Sys.Path("/etc/init.d/rpcd"), "reload")
 	log(s.T("plugin.uninstall.menu_moved"))
+}
+
+func rewriteFile(path string, fn func(string) (string, bool)) bool {
+	b, err := os.ReadFile(path)
+	if err != nil {
+		return false
+	}
+	next, ok := fn(string(b))
+	if !ok || next == string(b) {
+		return false
+	}
+	return os.WriteFile(path, []byte(next), 0o644) == nil
+}
+
+// moveUninstallRoutes rewrites only the uninstall routes; other lines are
+// never deleted, because they may declare variables later code still uses.
+func moveUninstallRoutes(text string) (string, bool) {
+	next := strings.ReplaceAll(text, "admin/vum/uninstall", "admin/services/uninstall")
+	next = strings.ReplaceAll(next, `'admin', 'vum', 'uninstall'`, `'admin', 'services', 'uninstall'`)
+	next = strings.ReplaceAll(next, `"admin", "vum", "uninstall"`, `"admin", "services", "uninstall"`)
+	next = strings.ReplaceAll(next, `'admin','vum','uninstall'`, `'admin','services','uninstall'`)
+	next = strings.ReplaceAll(next, `"admin","vum","uninstall"`, `"admin","services","uninstall"`)
+	return next, true
+}
+
+var luaAssignEntry = regexp.MustCompile(`^(\s*(?:local\s+)?[A-Za-z_]\w*(?:\.[A-Za-z_]\w*)?\s*=\s*)entry\(`)
+
+// moveUninstallLua rewrites the controller; ok=false leaves the file untouched.
+func moveUninstallLua(text string) (string, bool) {
+	text, _ = moveUninstallRoutes(text)
+	lines := strings.Split(text, "\n")
+	for i, line := range lines {
+		if !isVUMParentLine(line) {
+			continue
+		}
+		next, ok := neutraliseEntryLine(line)
+		if !ok {
+			return "", false
+		}
+		lines[i] = next
+	}
+	out := strings.Join(lines, "\n")
+	if strings.Contains(out, "vum") {
+		return "", false
+	}
+	return out, true
+}
+
+func isVUMParentLine(line string) bool {
+	if strings.Contains(line, "uninstall") {
+		return false
+	}
+	return strings.Contains(line, "'admin', 'vum'") || strings.Contains(line, `"admin", "vum"`) ||
+		strings.Contains(line, "'admin','vum'") || strings.Contains(line, `"admin","vum"`) ||
+		strings.Contains(line, "admin/vum")
+}
+
+// neutraliseEntryLine turns a parent entry(...) registration into a dummy
+// table so following field assignments stay valid Lua on a real table.
+func neutraliseEntryLine(line string) (string, bool) {
+	start := strings.Index(line, "entry(")
+	if start < 0 {
+		return "", false
+	}
+	end, ok := matchingParen(line, start+len("entry"))
+	if !ok {
+		return "", false // multi-line call: do not guess, abort migration
+	}
+	suffix := strings.TrimSpace(line[end+1:])
+	if m := luaAssignEntry.FindStringSubmatch(line); m != nil {
+		if suffix != "" && !strings.HasPrefix(suffix, "--") {
+			return "", false
+		}
+		return m[1] + "{}", true
+	}
+	if strings.TrimSpace(line[:start]) == "" {
+		if suffix == "" || strings.HasPrefix(suffix, "--") {
+			return "-- parent menu removed by zerotools", true
+		}
+		if strings.HasPrefix(suffix, ".") {
+			return "({})" + suffix, true
+		}
+	}
+	return "", false
+}
+
+// matchingParen returns the index of the ')' closing the '(' at open,
+// skipping quoted strings; ok=false when it is not on this line.
+func matchingParen(line string, open int) (int, bool) {
+	depth := 0
+	var quote byte
+	for i := open; i < len(line); i++ {
+		c := line[i]
+		if quote != 0 {
+			if c == '\\' {
+				i++
+			} else if c == quote {
+				quote = 0
+			}
+			continue
+		}
+		switch c {
+		case '\'', '"':
+			quote = c
+		case '(':
+			depth++
+		case ')':
+			depth--
+			if depth == 0 {
+				return i, true
+			}
+		}
+	}
+	return 0, false
+}
+
+// moveUninstallMenuJSON rewrites menu.d entries structurally, not by text.
+func moveUninstallMenuJSON(text string) (string, bool) {
+	var menu map[string]json.RawMessage
+	if err := json.Unmarshal([]byte(text), &menu); err != nil {
+		return "", false
+	}
+	out := make(map[string]json.RawMessage, len(menu))
+	for key, raw := range menu {
+		switch {
+		case key == "admin/vum":
+			// Parent node only; Services already exists as a parent.
+		case strings.HasPrefix(key, "admin/vum/uninstall"):
+			out["admin/services/uninstall"+strings.TrimPrefix(key, "admin/vum/uninstall")] = raw
+		default:
+			out[key] = raw
+		}
+	}
+	b, err := json.Marshal(out)
+	if err != nil {
+		return "", false
+	}
+	return string(b) + "\n", true
 }
