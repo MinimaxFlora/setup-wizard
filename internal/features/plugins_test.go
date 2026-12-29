@@ -26,8 +26,9 @@ func TestMoveUninstallMenu(t *testing.T) {
 	// following lines keep using; deleting that line crashed LuCI (e nil).
 	lua := "local e\n" +
 		"e = entry({'admin', 'vum'}, firstchild(), _('VUM插件库'), 60)\n" +
-		"e.dependent = false\n" +
-		"e.acl_depends = { 'luci-app-uninstall' }\n" +
+		"e.dependent = true\n" +
+		"e.icon = '/luci-static/resources/icons/vumcj.svg'\n" +
+		"local vum_plugin = false\n" +
 		"entry({'admin', 'vum', 'uninstall'}, view('uninstall/main'), _('高级卸载'), 90)\n" +
 		"entry({'admin', 'vum', 'uninstall', 'list'}, call('action_list')).leaf = true\n"
 	if err := os.WriteFile(controller, []byte(lua), 0o644); err != nil {
@@ -43,10 +44,13 @@ func TestMoveUninstallMenu(t *testing.T) {
 	var logs []string
 	svc.moveUninstallMenu(context.Background(), func(s string) { logs = append(logs, s) })
 	got, _ := os.ReadFile(controller)
-	if strings.Contains(string(got), "vum") {
-		t.Errorf("controller still mentions vum:\n%s", got)
+	if strings.Contains(string(got), "'admin', 'vum'") {
+		t.Errorf("controller still routes under vum:\n%s", got)
 	}
-	if !strings.Contains(string(got), "e = {}") || !strings.Contains(string(got), "e.dependent = false") {
+	if !strings.Contains(string(got), "vumcj.svg") || !strings.Contains(string(got), "vum_plugin") {
+		t.Errorf("non-route vum mentions must survive:\n%s", got)
+	}
+	if !strings.Contains(string(got), "e = {}") || !strings.Contains(string(got), "e.dependent = true") {
 		t.Errorf("parent variable not preserved as dummy table:\n%s", got)
 	}
 	if !strings.Contains(string(got), "'admin', 'services', 'uninstall'") {

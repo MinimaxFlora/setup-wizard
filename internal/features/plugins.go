@@ -170,15 +170,37 @@ func (s *Service) InstallPlugin(ctx context.Context, p Plugin, src mirror.Source
 // kept, assigned a dummy table) and any shape we cannot rewrite confidently
 // aborts the migration for that file, leaving the original menu working.
 func (s *Service) moveUninstallMenu(ctx context.Context, log func(string)) {
+	// All-or-nothing: rewriting only the JS routes while the controller
+	// stays under admin/vum makes every API call 404 and the package list
+	// render empty, so compute every rewrite first and write none on abort.
+	type pending struct{ path, next string }
+	var writes []pending
+	for _, f := range []struct {
+		path string
+		fn   func(string) (string, bool)
+	}{
+		{"/usr/lib/lua/luci/controller/uninstall.lua", moveUninstallLua},
+		{"/www/luci-static/resources/view/uninstall/main.js", moveUninstallRoutes},
+		{"/usr/share/luci/menu.d/luci-app-uninstall.json", moveUninstallMenuJSON},
+	} {
+		path := s.Sys.Path(f.path)
+		b, err := os.ReadFile(path)
+		if err != nil {
+			continue
+		}
+		next, ok := f.fn(string(b))
+		if !ok {
+			return
+		}
+		if next != string(b) {
+			writes = append(writes, pending{path, next})
+		}
+	}
 	changed := false
-	if rewriteFile(s.Sys.Path("/usr/lib/lua/luci/controller/uninstall.lua"), moveUninstallLua) {
-		changed = true
-	}
-	if rewriteFile(s.Sys.Path("/www/luci-static/resources/view/uninstall/main.js"), moveUninstallRoutes) {
-		changed = true
-	}
-	if rewriteFile(s.Sys.Path("/usr/share/luci/menu.d/luci-app-uninstall.json"), moveUninstallMenuJSON) {
-		changed = true
+	for _, w := range writes {
+		if os.WriteFile(w.path, []byte(w.next), 0o644) == nil {
+			changed = true
+		}
 	}
 	if !changed {
 		return
@@ -191,18 +213,6 @@ func (s *Service) moveUninstallMenu(ctx context.Context, log func(string)) {
 	}
 	_, _ = s.Sys.Run(ctx, s.Sys.Path("/etc/init.d/rpcd"), "reload")
 	log(s.T("plugin.uninstall.menu_moved"))
-}
-
-func rewriteFile(path string, fn func(string) (string, bool)) bool {
-	b, err := os.ReadFile(path)
-	if err != nil {
-		return false
-	}
-	next, ok := fn(string(b))
-	if !ok || next == string(b) {
-		return false
-	}
-	return os.WriteFile(path, []byte(next), 0o644) == nil
 }
 
 // moveUninstallRoutes rewrites only the uninstall routes; other lines are
@@ -233,8 +243,12 @@ func moveUninstallLua(text string) (string, bool) {
 		lines[i] = next
 	}
 	out := strings.Join(lines, "\n")
-	if strings.Contains(out, "vum") {
-		return "", false
+	// Only residual routes abort: the real controller also mentions vum in
+	// an icon path and vum_plugin fields, which must not block migration.
+	for _, route := range []string{"'admin', 'vum'", `"admin", "vum"`, "'admin','vum'", `"admin","vum"`, "admin/vum"} {
+		if strings.Contains(out, route) {
+			return "", false
+		}
 	}
 	return out, true
 }
