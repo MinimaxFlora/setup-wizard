@@ -40,16 +40,10 @@ func (a *App) statusStrip(w int) string {
 	if wan == "" {
 		wan = "--"
 	}
-	cpu := "--"
-	if a.cpuOK {
-		cpu = fmt.Sprintf("%.0f%%", a.cpu)
-	}
 	return ui.Strip(a.style(), []ui.StripItem{
 		{Icon: a.ic.Host, Label: a.t("status.firmware"), Value: orDash(st.Firmware)},
-		{Icon: a.ic.Core, Label: a.t("status.kernel"), Value: orDash(st.Kernel)},
 		{Icon: a.ic.Globe, Label: "LAN", Value: orDash(st.LANNet), Kind: ui.KindAccent},
 		{Icon: a.ic.Link, Label: "WAN", Value: wan},
-		{Icon: a.ic.Core, Label: "CPU", Value: cpu},
 		{Icon: a.ic.Download, Label: a.t("status.mirror"), Value: mirror.ByID(st.MirrorID).DisplayName(a.tr)},
 		{Icon: a.ic.Core, Label: a.t("status.wizard"), Value: "v" + system.Version},
 	}, w)
@@ -65,14 +59,20 @@ func orDash(s string) string {
 func (a *App) boardCard(w int) []string {
 	st := a.style()
 	inner := ui.InnerWidth(st, w)
-	// The board adds only what the status strip cannot already show.
+	cpu := "--"
+	if a.cpuOK {
+		cpu = fmt.Sprintf("%.0f%%", a.cpu)
+	}
+	// Kernel and live CPU sit in the board, below WAN port and appearance.
 	left := [][2]string{
 		{a.t("board.arch"), orDash(a.status.Arch)},
 		{a.t("board.wan_port"), orDash(a.status.WANPort)},
+		{a.t("status.kernel"), orDash(a.status.Kernel)},
 	}
 	right := [][2]string{
 		{a.t("board.ports"), strings.Join(a.status.Ports, " ")},
 		{a.t("menu.appearance"), a.skin.Name},
+		{"CPU", cpu},
 	}
 	var body []string
 	if inner >= 56 {

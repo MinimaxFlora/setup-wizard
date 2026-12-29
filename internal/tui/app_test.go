@@ -60,6 +60,28 @@ func TestSnapshotFitsTerminal(t *testing.T) {
 	}
 }
 
+func TestKernelAndCPUInBoardNotStrip(t *testing.T) {
+	a := testApp(t)
+	a.status = system.Status{Firmware: "25.12", Kernel: "7.4", LANNet: "10.0.0.1/24", WANProto: "dhcp", WANPort: "eth1", Arch: "x86_64"}
+	a.cpu, a.cpuOK, a.ready = 42, true, true
+	lines := strings.Split(ansi.ReplaceAllString(a.Snapshot(100, 36), ""), "\n")
+	if strings.Contains(lines[0], "7.4") || strings.Contains(lines[0], "42%") {
+		t.Errorf("kernel/CPU leaked into status strip: %q", lines[0])
+	}
+	wanRow, kernelRow := -1, -1
+	for i, line := range lines {
+		if strings.Contains(line, "eth1") {
+			wanRow = i
+		}
+		if strings.Contains(line, "7.4") && strings.Contains(line, "42%") {
+			kernelRow = i
+		}
+	}
+	if wanRow < 0 || kernelRow <= wanRow {
+		t.Errorf("kernel/CPU row %d not below WAN port row %d", kernelRow, wanRow)
+	}
+}
+
 func TestNavigationAndQuit(t *testing.T) {
 	a := testApp(t)
 	a.Update(tea.WindowSizeMsg{Width: 100, Height: 36})

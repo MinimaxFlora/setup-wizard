@@ -17,8 +17,10 @@ new version tags. Entries below record the full v1.0.0 feature set.
 - **Plugin installs show one progress bar** (percent, size, rate) and a
   clean installing/done status; failures show extracted error lines
   instead of the full installer log.
-- **Status strip adds kernel version and live CPU usage** (refreshed
-  every second from /proc/stat deltas).
+- **Main-menu info board shows kernel version and live CPU usage**
+  below the WAN port and appearance rows (CPU refreshed every second
+  from /proc/stat deltas); the top status strip stays firmware / LAN /
+  WAN / acceleration source / wizard version.
 - **Firmware update speaks the real luci-app-ota protocol:**
   `check.newer`, `ok:false` code/msg surfaced, background download
   polled via `status.state` until `downloaded` before `apply --keep 1`.
