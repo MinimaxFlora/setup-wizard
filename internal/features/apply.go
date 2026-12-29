@@ -28,10 +28,21 @@ func (s *Service) commitAndRestart(ctx context.Context, t *tx, label string) err
 }
 
 func (s *Service) restartServices(ctx context.Context) error {
+	// Reload, never restart, network and firewall: a full network
+	// restart tears down br-lan/lo and leaves LAN down while netifd
+	// rebuilds, killing the user's LuCI/ttyd session. Reload is what
+	// LuCI/ucitrack uses; netifd reconciles only changed interfaces.
+	// dnsmasq/odhcpd restart is safe: neither owns the LAN address.
+	steps := []struct{ svc, action string }{
+		{"network", "reload"},
+		{"dnsmasq", "restart"},
+		{"odhcpd", "restart"},
+		{"firewall", "reload"},
+	}
 	var errs []string
-	for _, svc := range []string{"network", "dnsmasq", "odhcpd", "firewall"} {
-		if _, err := s.Sys.Run(ctx, s.Sys.Path("/etc/init.d/"+svc), "restart"); err != nil {
-			errs = append(errs, svc+": "+err.Error())
+	for _, step := range steps {
+		if _, err := s.Sys.Run(ctx, s.Sys.Path("/etc/init.d/"+step.svc), step.action); err != nil {
+			errs = append(errs, step.svc+": "+err.Error())
 		}
 	}
 	if len(errs) > 0 {

@@ -254,8 +254,12 @@ On: `network.wan.ipv6=1`, `network.wan6.proto=dhcpv6`,
 Off: the mirror image (`ipv6=0`, `wan6.proto=none`, both LAN services
 `disabled`). Enabling is refused in side-router mode (`wan.proto=none`):
 a side-router must not advertise itself. It commits `network` and `dhcp`
-(reverting staged writes on failure) and restarts `network` and `odhcpd`
-directly, like every other setting: validated first, applied at once.
+(reverting staged writes on failure), then reloads `network` and restarts
+`odhcpd`. It must never restart the whole network service: that tears
+down `br-lan`/`lo` while netifd rebuilds and kills the user's LuCI/ttyd
+session for a WAN6-only change (real-device incident, 2026-12-29).
+Reload is the LuCI/ucitrack mechanism; netifd reconciles only changed
+interfaces, so LAN IPv4 and the current session stay up.
 
 ### Basic settings
 
@@ -283,8 +287,9 @@ countdown. Correctness is enforced inside the software instead:
 3. The `uci` writes are staged through one transaction helper; any
    failure reverts the staged delta and aborts with nothing committed.
    Errors are never swallowed.
-4. `network`, `dhcp`, and `firewall` are committed and the `network`,
-   `dnsmasq`, `odhcpd`, and `firewall` services restart at once.
+4. `network`, `dhcp`, and `firewall` are committed; `network` and
+   `firewall` reload (never restart — a full network restart drops
+   `br-lan` and the user's session), `dnsmasq` and `odhcpd` restart.
 
 Port binding is a standalone menu entry listing every physical port
 with its role and link state (exclusive assignment, all-LAN explicit),

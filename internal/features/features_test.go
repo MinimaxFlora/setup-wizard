@@ -107,7 +107,7 @@ func TestApplyDHCP(t *testing.T) {
 		"set dhcp.lan.dhcpv4=server",
 		"set firewall.@zone[1].masq=1",
 		"commit network",
-		"/etc/init.d/network restart",
+		"/etc/init.d/network reload",
 	} {
 		if !rec.has(want) {
 			t.Errorf("missing call %q in %v", want, rec.calls)
@@ -307,7 +307,7 @@ func TestRestoreDefaultNetworkWrites(t *testing.T) {
 		"set firewall.@zone[1].masq=1",
 		"set firewall.@zone[1].mtu_fix=1",
 		"commit network",
-		"/etc/init.d/network restart",
+		"/etc/init.d/network reload",
 	} {
 		if !rec.has(want) {
 			t.Errorf("missing call %q in %v", want, rec.calls)
@@ -373,5 +373,26 @@ func TestDiagnosticsRedacted(t *testing.T) {
 	data, err := os.ReadFile(filepath.Join(root, "tmp/zerowrt-diagnostics.txt"))
 	if err != nil || !strings.Contains(string(data), "诊断信息") {
 		t.Errorf("diagnostics file wrong: %v", err)
+	}
+}
+
+// TestToggleIPv6NeverRestartsNetwork pins the ttyd incident fix: a
+// WAN6-only toggle must reload netifd and restart odhcpd, never tear
+// down br-lan with a full network restart.
+func TestToggleIPv6NeverRestartsNetwork(t *testing.T) {
+	for _, enable := range []bool{false, true} {
+		svc, rec, _ := testService(t)
+		rec.gets["network.wan.proto"] = "dhcp"
+		if _, err := svc.ToggleIPv6(context.Background(), enable); err != nil {
+			t.Fatal(err)
+		}
+		if rec.has("/etc/init.d/network restart") {
+			t.Errorf("enable=%v: full network restart kills LAN/ttyd: %v", enable, rec.calls)
+		}
+		for _, want := range []string{"/etc/init.d/network reload", "/etc/init.d/odhcpd restart"} {
+			if !rec.has(want) {
+				t.Errorf("enable=%v: missing %q in %v", enable, want, rec.calls)
+			}
+		}
 	}
 }

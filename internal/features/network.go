@@ -228,10 +228,15 @@ func (s *Service) ToggleIPv6(ctx context.Context, enable bool) (string, error) {
 		sys.UCIRevert(ctx, "network", "dhcp")
 		return "", err
 	}
-	for _, svc := range []string{"network", "odhcpd"} {
-		if _, err := sys.Run(ctx, sys.Path("/etc/init.d/"+svc), "restart"); err != nil {
-			return "", err
-		}
+	// Never restart the whole network service here: that tears down
+	// br-lan and kills the user's LuCI/ttyd session for a WAN6-only
+	// change. Reload makes netifd reconcile only changed interfaces;
+	// odhcpd restart applies the LAN DHCPv6/RA change.
+	if _, err := sys.Run(ctx, sys.Path("/etc/init.d/network"), "reload"); err != nil {
+		return "", err
+	}
+	if _, err := sys.Run(ctx, sys.Path("/etc/init.d/odhcpd"), "restart"); err != nil {
+		return "", err
 	}
 	if enable {
 		return s.T("ipv6.enabled"), nil
