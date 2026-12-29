@@ -94,7 +94,7 @@ func TestBundleSwitchAndFormat(t *testing.T) {
 	if b.T("menu.network") != "网络设置" {
 		t.Fatalf("zh lookup: %q", b.T("menu.network"))
 	}
-	err := Wrap("plugin.download_failed", errors.New("boom"), "OpenClash")
+	err := Wrap("plugin.download_failed", errors.New("boom"), "iStore")
 	if got := b.Format(err); got == "" || got == err.Error() {
 		t.Fatalf("coded error not translated: %q", got)
 	}

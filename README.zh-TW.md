@@ -71,10 +71,6 @@ WAN6 DHCPv6、LAN DHCP/DHCPv6/RA 開啟、fw4 預設區域與轉發），不重�
 ### 插件市集
 
 - **AdGuardHome**——DNS 廣告過濾。
-- **OpenClash**——Clash 代理用戶端。
-- **Nikki**——Mihomo 代理用戶端。
-- **PassWall**——多協定代理用戶端。
-- **PassWall2**——PassWall 第二代。
 - **進階解除安裝**——深度解除安裝插件與殘留。
 - **iStore 商店**——軟體商店（通用架構）。
 - **QuickStart**——首頁儀表板（僅 x86_64；其他架構顯示但不可安裝）。
@@ -89,7 +85,7 @@ WAN6 DHCPv6、LAN DHCP/DHCPv6/RA 開啟、fw4 預設區域與轉發），不重�
 選擇 GitHub 下載的走法：直連 GitHub，或九個加速來源之一——
 `gh-proxy.com`、`git.yylx.win`、`gh.acmsz.top`、`gh.jjj.gv.uy`、
 `g.blfrp.cn`、`github.chenc.dev`、`g.z321.cc.cd`、`xsadwsd.kdns.fr`、
-`777.z321.cc.cd`。清單源自 OpenClash 自帶 CDN 清單，並經實測。選擇透過
+`777.z321.cc.cd`。清單經實測驗證。選擇透過
 `uci` 持久化到 `/etc/config/zerotools`，應用於插件下載與腳本更新；無論
 選哪個來源，SHA-256 校驗都不變。
 

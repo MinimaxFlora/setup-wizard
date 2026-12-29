@@ -12,8 +12,8 @@ import (
 
 func TestWrap(t *testing.T) {
 	src := ByID("gh-proxy")
-	got := src.ReleaseAsset("MinimaxFlora/zerotools", "package", "luci-app-nikki.run")
-	want := "https://gh-proxy.com/https://github.com/MinimaxFlora/zerotools/releases/download/package/luci-app-nikki.run"
+	got := src.ReleaseAsset("MinimaxFlora/zerotools", "package", "luci-app-store.run")
+	want := "https://gh-proxy.com/https://github.com/MinimaxFlora/zerotools/releases/download/package/luci-app-store.run"
 	if got != want {
 		t.Fatalf("got %s want %s", got, want)
 	}

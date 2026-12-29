@@ -21,12 +21,10 @@ import (
 const ProgressPrefix = "\x00progress "
 
 type Plugin struct {
-	ID   string
-	Name string
-	Desc string
-	// Asset is the .run name, or the base for arch-specific <base>-<arch>.run assets.
-	Asset        string
-	ArchSpecific bool
+	ID    string
+	Name  string
+	Desc  string
+	Asset string
 	// ArchOnly restricts the plugin to one architecture (e.g. x86_64).
 	ArchOnly string
 	// NeedMiB estimates overlay space for download, unpack and install:
@@ -50,31 +48,17 @@ func (p Plugin) Supported(arch string) bool {
 	return p.ArchOnly == "" || arch == "" || arch == p.ArchOnly
 }
 
-// AssetFor falls back to aarch64_generic for unknown aarch64 variants and errors otherwise.
+// AssetFor returns the .run asset, refusing architectures the plugin does not support.
 func (p Plugin) AssetFor(arch string) (string, error) {
 	if p.ArchOnly != "" && arch != p.ArchOnly {
 		return "", i18n.Errf("plugin.arch_only", p.Name, p.ArchOnly, arch)
 	}
-	if !p.ArchSpecific {
-		return p.Asset, nil
-	}
-	switch {
-	case arch == "x86_64" || arch == "aarch64_generic" || arch == "aarch64_cortex-a53":
-		return p.Asset + "-" + arch + ".run", nil
-	case len(arch) > 8 && arch[:8] == "aarch64_":
-		return p.Asset + "-aarch64_generic.run", nil
-	default:
-		return "", i18n.Errf("plugin.no_package", p.Name, arch)
-	}
+	return p.Asset, nil
 }
 
 // Plugins installs only checksum-verified .run packages; nothing closed-source is bundled.
 var Plugins = []Plugin{
 	{ID: "adguardhome", Name: "AdGuardHome", Desc: "plugin.adguardhome.desc", Asset: "luci-app-adguardhome.run", NeedMiB: 8},
-	{ID: "openclash", Name: "OpenClash", Desc: "plugin.openclash.desc", Asset: "luci-app-openclash.run", NeedMiB: 25},
-	{ID: "nikki", Name: "Nikki", Desc: "plugin.nikki.desc", Asset: "luci-app-nikki", ArchSpecific: true, NeedMiB: 68},
-	{ID: "passwall", Name: "PassWall", Desc: "plugin.passwall.desc", Asset: "luci-app-passwall", ArchSpecific: true, NeedMiB: 148},
-	{ID: "passwall2", Name: "PassWall2", Desc: "plugin.passwall2.desc", Asset: "luci-app-passwall2", ArchSpecific: true, NeedMiB: 168},
 	{ID: "uninstall", Name: "plugin.uninstall.name", Desc: "plugin.uninstall.desc", Asset: "luci-app-uninstall.run", NeedMiB: 14},
 	{ID: "store", Name: "iStore", Desc: "plugin.store.desc", Asset: "luci-app-store.run", NeedMiB: 8},
 	{ID: "quickstart", Name: "QuickStart", Desc: "plugin.quickstart.desc", Asset: "luci-app-quickstart-x86_64.run", ArchOnly: "x86_64", NeedMiB: 41},

@@ -23,7 +23,7 @@ type Source struct {
 	Prefix string
 }
 
-// Sources is the allowlist (OpenClash CDN list, probe-verified); config stores only the ID, so tampering cannot redirect downloads.
+// Sources is the allowlist (probe-verified); config stores only the ID, so tampering cannot redirect downloads.
 var Sources = []Source{
 	{ID: "direct", Name: "mirror.direct", Prefix: ""},
 	{ID: "gh-proxy", Name: "gh-proxy.com", Prefix: "https://gh-proxy.com/"},

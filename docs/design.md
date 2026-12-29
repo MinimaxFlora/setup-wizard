@@ -154,9 +154,7 @@ downloads and script self-update can be routed through an acceleration
 source (`internal/mirror`). The menu offers direct GitHub plus nine
 sources: `gh-proxy.com`, `git.yylx.win`, `gh.acmsz.top`, `gh.jjj.gv.uy`,
 `g.blfrp.cn`, `github.chenc.dev`, `g.z321.cc.cd`, `xsadwsd.kdns.fr`, and
-`777.z321.cc.cd`. The list is taken from OpenClash's bundled CDN list
-(`usr/share/openclash/res/cdn.list`) and every entry was verified against
-a real release asset; entries that failed the probe are excluded.
+`777.z321.cc.cd`. Every entry was probe-verified against a real release asset; entries that failed the probe are excluded.
 
 Design points:
 
@@ -368,8 +366,7 @@ Restoring feeds rebuilds `/etc/apk/repositories.d/distfeeds.list`:
 
 ## Plugin market
 
-The market offers AdGuardHome, OpenClash, Nikki, PassWall, PassWall2,
-Advanced uninstall, iStore (arch-generic `luci-app-store.run`), and
+The market offers AdGuardHome, Advanced uninstall, iStore (arch-generic `luci-app-store.run`), and
 QuickStart (`luci-app-quickstart-x86_64.run`, x86_64 only: on other
 architectures the entry is shown with an unsupported note and cannot
 install; `AssetFor` refuses before any download). Post-install

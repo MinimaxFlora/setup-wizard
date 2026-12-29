@@ -73,10 +73,6 @@ WAN 至多一个、可全 LAN、单口只能 LAN）并汇总确认。网络向�
 ### 插件市场
 
 - **AdGuardHome**——DNS 广告过滤。
-- **OpenClash**——Clash 代理客户端。
-- **Nikki**——Mihomo 代理客户端。
-- **PassWall**——多协议代理客户端。
-- **PassWall2**——PassWall 第二代。
 - **高级卸载**——深度卸载插件与残留。
 - **iStore 商店**——软件商店（通用架构）。
 - **QuickStart**——首页仪表盘（仅 x86_64；其他架构显示但不可安装）。
@@ -91,7 +87,7 @@ WAN 至多一个、可全 LAN、单口只能 LAN）并汇总确认。网络向�
 选择 GitHub 下载的走法：直连 GitHub，或九个加速源之一——
 `gh-proxy.com`、`git.yylx.win`、`gh.acmsz.top`、`gh.jjj.gv.uy`、
 `g.blfrp.cn`、`github.chenc.dev`、`g.z321.cc.cd`、`xsadwsd.kdns.fr`、
-`777.z321.cc.cd`。列表源自 OpenClash 自带 CDN 清单，并经实测。选择通过
+`777.z321.cc.cd`。清单经实测验证。选择通过
 `uci` 持久化到 `/etc/config/zerotools`，应用于插件下载与脚本更新；无论
 选哪个源，SHA-256 校验都不变。
 

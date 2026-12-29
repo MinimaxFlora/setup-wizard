@@ -98,10 +98,6 @@ already-bound WAN port and never asks about ports.
 ### Plugin market
 
 - **AdGuardHome** — DNS ad filtering.
-- **OpenClash** — Clash proxy client.
-- **Nikki** — Mihomo proxy client.
-- **PassWall** — multi-protocol proxy client.
-- **PassWall2** — the second generation of PassWall.
 - **Advanced uninstall** — deep removal of plugins and their leftovers.
 - **iStore** — app store (all architectures).
 - **QuickStart** — home dashboard (x86_64 only; shown but not installable on other architectures).
@@ -119,8 +115,7 @@ cancels and kills the installer.
 Choose how GitHub downloads are routed: direct GitHub, or one of nine
 acceleration sources — `gh-proxy.com`, `git.yylx.win`, `gh.acmsz.top`,
 `gh.jjj.gv.uy`, `g.blfrp.cn`, `github.chenc.dev`, `g.z321.cc.cd`,
-`xsadwsd.kdns.fr`, and `777.z321.cc.cd`. The list comes from OpenClash's
-bundled CDN list and each entry was verified against a real download. The
+`xsadwsd.kdns.fr`, and `777.z321.cc.cd`. Each entry was verified against a real download. The
 choice is persisted through `uci` in `/etc/config/zerotools` and applies to
 plugin downloads and script updates; SHA-256 verification is unchanged
 whichever source you pick.

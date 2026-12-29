@@ -87,10 +87,6 @@ LAN のみ）と変更サマリー確認を行います。ネットワークガ�
 ### プラグインマーケット
 
 - **AdGuardHome** — DNS 広告フィルタリング。
-- **OpenClash** — Clash プロキシクライアント。
-- **Nikki** — Mihomo プロキシクライアント。
-- **PassWall** — マルチプロトコルプロキシクライアント。
-- **PassWall2** — PassWall の第 2 世代。
 - **高度なアンインストール** — プラグインとその残りを深く削除します。
 - **iStore** — アプリストア（全アーキテクチャ）。
 - **QuickStart** — ホームダッシュボード（x86_64 のみ。他のアーキテクチャでは表示のみでインストール不可）。
@@ -107,8 +103,7 @@ LAN のみ）と変更サマリー確認を行います。ネットワークガ�
 GitHub ダウンロードの経路を選べます：GitHub への直接接続、または 9 つの
 加速ソースのいずれか——`gh-proxy.com`、`git.yylx.win`、`gh.acmsz.top`、
 `gh.jjj.gv.uy`、`g.blfrp.cn`、`github.chenc.dev`、`g.z321.cc.cd`、
-`xsadwsd.kdns.fr`、`777.z321.cc.cd`。このリストは OpenClash 同梱の CDN
-リスト由来で、各項目は実際のダウンロードで検証済みです。選択は `uci` 経由で
+`xsadwsd.kdns.fr`、`777.z321.cc.cd`。各項目は実際のダウンロードで検証済みです。選択は `uci` 経由で
 `/etc/config/zerotools` に永続化され、プラグインのダウンロードとスクリプト
 更新に適用されます。どのソースを選んでも SHA-256 検証は変わりません。
 

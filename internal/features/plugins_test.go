@@ -116,8 +116,8 @@ func TestPluginMarketStoreAndQuickStart(t *testing.T) {
 func TestCheckSpaceRefusesWhenOverlayTooSmall(t *testing.T) {
 	sys := &system.System{Root: t.TempDir(), FreeBytes: func(string) (uint64, error) { return 10 << 20, nil }}
 	svc := &Service{Sys: sys, Tr: i18n.New("en")}
-	p := Plugins[4] // PassWall2, largest estimate
-	if err := svc.checkSpace(p); err == nil || !strings.Contains(svc.Tr.Format(err), "168") {
+	p := Plugins[3] // QuickStart, largest estimate
+	if err := svc.checkSpace(p); err == nil || !strings.Contains(svc.Tr.Format(err), "41") {
 		t.Fatalf("expected no-space error with need, got %v", err)
 	}
 	sys.FreeBytes = func(string) (uint64, error) { return 1 << 30, nil }

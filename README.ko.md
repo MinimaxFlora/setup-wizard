@@ -82,10 +82,6 @@ WAN 최대 1개, 전체 LAN 가능, 단일 포트는 LAN만)과 변경 요약 �
 ### 플러그인 마켓
 
 - **AdGuardHome** — DNS 광고 필터링.
-- **OpenClash** — Clash 프록시 클라이언트.
-- **Nikki** — Mihomo 프록시 클라이언트.
-- **PassWall** — 다중 프로토콜 프록시 클라이언트.
-- **PassWall2** — PassWall 2세대.
 - **고급 제거** — 플러그인과 잔여물을 깊이 제거합니다.
 - **iStore** — 앱 스토어(모든 아키텍처).
 - **QuickStart** — 홈 대시보드(x86_64 전용, 다른 아키텍처에서는 표시만 되고 설치 불가).
@@ -100,8 +96,7 @@ WAN 최대 1개, 전체 LAN 가능, 단일 포트는 LAN만)과 변경 요약 �
 GitHub 다운로드 경로를 고를 수 있습니다: GitHub 직접 연결, 또는 아홉 가지
 가속 소스 중 하나 — `gh-proxy.com`, `git.yylx.win`, `gh.acmsz.top`,
 `gh.jjj.gv.uy`, `g.blfrp.cn`, `github.chenc.dev`, `g.z321.cc.cd`,
-`xsadwsd.kdns.fr`, `777.z321.cc.cd`. 이 목록은 OpenClash에 포함된 CDN
-목록에서 왔고, 각 항목은 실제 다운로드로 검증했습니다. 선택은 `uci`를 통해
+`xsadwsd.kdns.fr`, `777.z321.cc.cd`. 각 항목은 실제 다운로드로 검증했습니다. 선택은 `uci`를 통해
 `/etc/config/zerotools`에 영구 저장되며 플러그인 다운로드와 스크립트
 업데이트에 적용됩니다. 어떤 소스를 골라도 SHA-256 검증은変わ지 않습니다.
 

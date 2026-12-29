@@ -294,20 +294,13 @@ func TestFirmwareApplyOTAFlow(t *testing.T) {
 }
 
 func TestPluginAssetForArch(t *testing.T) {
-	nikki := Plugins[2]
-	for arch, want := range map[string]string{
-		"x86_64":             "luci-app-nikki-x86_64.run",
-		"aarch64_generic":    "luci-app-nikki-aarch64_generic.run",
-		"aarch64_cortex-a53": "luci-app-nikki-aarch64_cortex-a53.run",
-		"aarch64_cortex-a72": "luci-app-nikki-aarch64_generic.run",
-	} {
-		got, err := nikki.AssetFor(arch)
-		if err != nil || got != want {
-			t.Fatalf("AssetFor(%s) = %q, %v; want %q", arch, got, err, want)
-		}
+	if len(Plugins) != 4 {
+		t.Fatalf("market must offer exactly 4 plugins, got %d", len(Plugins))
 	}
-	if _, err := nikki.AssetFor("mips_24kc"); err == nil {
-		t.Fatal("unsupported arch accepted")
+	for i, id := range []string{"adguardhome", "uninstall", "store", "quickstart"} {
+		if Plugins[i].ID != id {
+			t.Fatalf("Plugins[%d] = %s, want %s", i, Plugins[i].ID, id)
+		}
 	}
 	if got, err := Plugins[0].AssetFor("mips_24kc"); err != nil || got != "luci-app-adguardhome.run" {
 		t.Fatalf("noarch asset = %q, %v", got, err)

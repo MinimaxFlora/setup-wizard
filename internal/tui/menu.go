@@ -24,7 +24,7 @@ type menu struct {
 func (a *App) rootMenu() *menu {
 	return &menu{title: a.t("menu.root"), items: []item{
 		{icon: "Globe", label: a.t("menu.network"), desc: a.t("root.network.desc"), submenu: (*App).networkMenu},
-		{icon: "Tool", label: a.t("menu.plugins"), desc: "AdGuardHome / OpenClash / Nikki / PassWall", submenu: (*App).pluginMenu},
+		{icon: "Tool", label: a.t("menu.plugins"), desc: "AdGuardHome / Advanced uninstall / iStore / QuickStart", submenu: (*App).pluginMenu},
 		{icon: "System", label: a.t("menu.basic"), desc: a.t("root.basic.desc"), submenu: (*App).basicMenu},
 		{icon: "Service", label: a.t("menu.appearance"), desc: a.t("root.appearance.desc"), submenu: (*App).appearanceMenu},
 	}}
